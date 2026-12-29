@@ -1,0 +1,12 @@
+{
+  "name": "Kabinet Loka Eksplora | HIMAKOM FMIPA ULM 2027",
+  "short_name": "Loka Eksplora",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#021446",
+  "icons": [
+    { "src": "assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/logo-loka-badge.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

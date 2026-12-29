@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.0.0",
+  "mode_publik": "jabatan_saja",
+  "catatan_publik": "Struktur menampilkan jabatan dan mandat kerja tanpa nama personal atau foto hingga pelantikan resmi.",
+  "dpo": {
+    "kode": "DPO",
+    "nama": "Dewan Pertimbangan Organisasi",
+    "mandat": "Dewan pertimbangan strategis yang ditunjuk Ketua HIMAKOM untuk memberikan arahan dan pertimbangan organisasi sesuai AD/ART HIMAKOM. DPO berada di atas pengurus inti, tetapi pengurus inti tidak bertanggung jawab kepada DPO (bukan lembaga legislatif)."
+  },
+  "bph": [
+    {
+      "kode": "KETUA",
+      "jabatan": "Ketua HIMAKOM",
+      "unit": "BPH",
+      "mandat": "Memimpin, mengoordinasikan, dan memastikan seluruh jalannya kepengurusan HIMAKOM selaras dengan visi, misi, AD/ART, dan landasan gerak Kabinet Loka Eksplora."
+    },
+    {
+      "kode": "WAKIL",
+      "jabatan": "Wakil Ketua (ICRC & Kalender HIMAKOM)",
+      "unit": "BPH",
+      "mandat": "Membawahi Internal Connections and Resource Control (ICRC) untuk mengoptimalkan SDM serta memantau koneksi dan kinerja pengurus, sekaligus mengelola Kalender HIMAKOM 2027."
+    },
+    {
+      "kode": "SEKUM",
+      "jabatan": "Sekretaris Umum (1 & 2)",
+      "unit": "BPH",
+      "mandat": "Mengelola pencatatan administratif surat menyurat, pemeliharaan sekretariat, basis data anggota HIMAKOM, serta mendampingi sekretaris kegiatan."
+    },
+    {
+      "kode": "BENDUM",
+      "jabatan": "Bendahara Umum (1 & 2)",
+      "unit": "BPH",
+      "mandat": "Mengelola iuran HIMAKOM, pencatatan dan transparansi keuangan, pengawasan langsung arus dana program kerja, serta mendampingi bendahara kegiatan."
+    }
+  ],
+  "departemen": [
+    {
+      "kode": "HR",
+      "nama": "Hubungan dan Relasi",
+      "ringkasan": "Membangun jejaring eksternal, kemitraan strategis, serta pengembangan ekosistem bisnis dan kewirausahaan warga HIMAKOM.",
+      "bidang": [
+        { "nama": "Staf Relasi Eksternal", "fokus": "ORMAWA Visit, Company Visit, dan kemitraan lembaga." },
+        { "nama": "Staf Bisnis dan Kerja Sama", "fokus": "Code Commerce, merchandise (gantungan kunci, stiker, PDH, KTA), pendataan bisnis mahasiswa Ilkom, penyewaan inventaris, dan danusan." }
+      ]
+    },
+    {
+      "kode": "PSDM",
+      "nama": "Pengembangan Sumber Daya Mahasiswa",
+      "ringkasan": "Mengawal kaderisasi berjenjang, penguatan kapasitas pengurus, serta pemberdayaan angkatan mahasiswa Ilmu Komputer.",
+      "bidang": [
+        { "nama": "Staf Pengembangan", "fokus": "LKMM Pra Dasar, PKKMB, dan Training Organization." },
+        { "nama": "Staf Pemberdayaan", "fokus": "Suporteran, pemetaan kader, apresiasi staf dan wisudawan, serta forum angkatan." }
+      ]
+    },
+    {
+      "kode": "ORSE",
+      "nama": "Olahraga dan Seni",
+      "ringkasan": "Menyalurkan minat dan bakat mahasiswa di ranah kebugaran jasmani, olahraga, tari, olahraga elektronik, dan seni budaya.",
+      "bidang": [
+        { "nama": "Staf Olahraga", "fokus": "Pekan Minat Bakat, latihan rutin olahraga (badminton, voli, tenis meja, basket, futsal), dan Fun Run." },
+        { "nama": "Staf Kesenian", "fokus": "Latihan rutin tari, olahraga elektronik, serta informasi konser dan seni budaya." }
+      ]
+    },
+    {
+      "kode": "SOSMA",
+      "nama": "Sosial Masyarakat",
+      "ringkasan": "Menggerakkan pengabdian masyarakat berbasis teknologi informasi, kepedulian sosial, dan kegiatan kerohanian.",
+      "bidang": [
+        { "nama": "Staf Pengabdian Masyarakat", "fokus": "Pijar HIMAKOM (pengabdian desa dan implementasi bidang IT)." },
+        { "nama": "Staf Aksi Sosial", "fokus": "Kegiatan Rohani dan HIMAKOM Peduli (berbagi, donasi, tanggap sosial)." }
+      ]
+    },
+    {
+      "kode": "KOMINFO",
+      "nama": "Komunikasi dan Informasi",
+      "ringkasan": "Mengelola publikasi resmi, dokumentasi visual, edukasi digital, dan identitas media Kabinet Loka Eksplora.",
+      "bidang": [
+        { "nama": "Media & Publikasi", "fokus": "Fun Post IG, Info Lomba dan Beasiswa, Feeds Activity Recap, Tech Pedia, Struktural Kabinet, dan Appreciation." }
+      ]
+    },
+    {
+      "kode": "HARMONI",
+      "nama": "Hari dan Momen Inspiratif",
+      "ringkasan": "Merawat ikatan kekeluargaan warga Ilmu Komputer serta menyelenggarakan perayaan hari besar HIMAKOM.",
+      "bidang": [
+        { "nama": "Momen & Kekeluargaan", "fokus": "Imagine Week of HIMAKOM dan Rakat Keluarga HIMAKOM." }
+      ]
+    },
+    {
+      "kode": "PADI",
+      "nama": "Pengembangan Akademik dan Teknologi",
+      "ringkasan": "Memperkuat tradisi keilmuan komputer, kelas pelatihan teknis, pendampingan kompetisi, dan literasi akademik.",
+      "bidang": [
+        { "nama": "Keilmuan & Kompetisi", "fokus": "HIMAKOM Tech Club (Web, IoT, Cyber, Labs), HIMAKOM Cendekia, Borneo Youth Tech Competition (BYTECOMP), dan Kalender Akademik." }
+      ]
+    }
+  ]
+}

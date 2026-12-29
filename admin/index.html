@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#021446">
+  <title>Portal Pengurus | Kabinet Loka Eksplora 2027</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/assets/favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/admin.js"></script>
+</head>
+<body class="admin-body">
+  <a class="skip-link" href="#admin-main">Lewati ke konten portal</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-badge">
+          <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="36" height="36">
+        </span>
+        <span class="brand-copy">
+          <strong>Portal Pengurus</strong>
+          <small>Loka Eksplora 2027 (Internal)</small>
+        </span>
+      </a>
+      <div class="admin-header-right">
+        <span id="adminUserBadge" class="status-pill status-neutral" hidden></span>
+        <a class="btn btn-quiet btn-sm" href="/">Ke Web Publik</a>
+        <button id="adminLogoutBtn" class="btn btn-quiet btn-sm" type="button" hidden>Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="admin-main" class="container admin-main">
+    <!-- SESSION BOOTSTRAP LOADING -->
+    <section id="adminLoadingSection" class="admin-loading-wrap" aria-live="polite">
+      <div class="panel admin-login-card">
+        <p class="kicker-plain">PORTAL INTERNAL</p>
+        <p class="muted-text">Memeriksa sesi masuk portal pengurus...</p>
+      </div>
+    </section>
+
+    <!-- LOGIN GATE -->
+    <section id="adminLoginSection" class="admin-login-wrap" hidden aria-labelledby="adminLoginTitle">
+      <div class="panel admin-login-card">
+        <p class="kicker-plain">AKSES INTERNAL PENGURUS</p>
+        <h1 id="adminLoginTitle">Masuk Portal Loka Eksplora</h1>
+        <p class="muted-text">Portal ini memakai autentikasi peran (RBAC) dan mencatat aksi perubahan ke audit log. Hubungi BPH Inti apabila kata sandi peran belum tersedia.</p>
+        <form id="adminLoginForm" class="stack-md" novalidate>
+          <div class="field">
+            <label for="adminName">Nama Tampilan Log</label>
+            <input id="adminName" name="name" type="text" value="Pengurus Inti" maxlength="60" required>
+          </div>
+          <div class="field">
+            <label for="adminRole">Peran (RBAC)</label>
+            <select id="adminRole" name="role">
+              <option value="superadmin_bph">BPH Inti (Ketua / Wakil)</option>
+              <option value="icrc">ICRC &amp; Kalender HIMAKOM</option>
+              <option value="sekum">Sekretaris Umum</option>
+              <option value="bendum">Bendahara Umum</option>
+              <option value="kadep">Kepala Departemen</option>
+              <option value="staff">Staf Pengurus</option>
+            </select>
+          </div>
+          <div class="field" id="adminUnitWrap" hidden>
+            <label for="adminUnit">Departemen (Khusus Kepala Departemen)</label>
+            <select id="adminUnit" name="unit_code">
+              <option value="HR">HR (Hubungan dan Relasi)</option>
+              <option value="PSDM">PSDM (Pengembangan SDM)</option>
+              <option value="ORSE">ORSE (Olahraga dan Seni)</option>
+              <option value="SOSMA">SOSMA (Sosial Masyarakat)</option>
+              <option value="KOMINFO">KOMINFO (Komunikasi dan Informasi)</option>
+              <option value="HARMONI">HARMONI (Hari dan Momen Inspiratif)</option>
+              <option value="PADI">PADI (Pengembangan Akademik dan Teknologi)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="adminPassphrase">Kata Sandi Akses</label>
+            <input id="adminPassphrase" name="passphrase" type="password" autocomplete="current-password" required>
+          </div>
+          <p id="adminLoginError" class="field-error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary" id="adminLoginSubmit">Masuk Portal</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- AUTHENTICATED WORKSPACE -->
+    <section id="adminAppSection" hidden aria-label="Ruang Kerja Pengurus">
+      <div class="admin-top-bar">
+        <div>
+          <p class="kicker-plain">RINGKASAN OPERASIONAL 2027</p>
+          <h1>Dasbor Kabinet Loka Eksplora</h1>
+        </div>
+        <div class="admin-top-meta">
+          <span id="adminStorageMode" class="status-pill status-info">Memuat...</span>
+          <button id="adminSyncPreviewBtn" type="button" class="btn btn-quiet btn-sm" hidden>Pratinjau Sinkronisasi Data</button>
+          <button id="adminRefreshBtn" type="button" class="btn btn-quiet btn-sm">Muat Ulang</button>
+        </div>
+      </div>
+
+      <div id="adminSyncPreviewResult" class="panel sync-preview-panel" hidden aria-live="polite"></div>
+
+      <div class="admin-kpi-grid" id="adminKpiGrid"></div>
+
+      <div class="admin-grid">
+        <!-- ASPIRASI INBOX -->
+        <section class="panel" aria-labelledby="inboxTitle">
+          <div class="panel-head">
+            <h2 id="inboxTitle">Kotak Masuk Aspirasi</h2>
+            <span class="muted-text" id="inboxCount">0 pesan</span>
+          </div>
+          <div id="adminAspirasiList" class="stack-sm"></div>
+        </section>
+
+        <!-- CONFLICT CHECKER -->
+        <section class="panel" aria-labelledby="checkerTitle">
+          <div class="panel-head">
+            <h2 id="checkerTitle">Uji Bentrok Kalender 2027</h2>
+          </div>
+          <p class="muted-text">Simulasikan draf jadwal sebelum dimasukkan ke Google Sheets Kalender HIMAKOM 2027.</p>
+          <form id="conflictCheckForm" class="stack-sm">
+            <div class="field">
+              <label for="draftName">Nama Singkat Kegiatan</label>
+              <input id="draftName" type="text" value="HIMAKOM Day (Rabu)" maxlength="40" required>
+            </div>
+            <div class="field-row-2">
+              <div class="field">
+                <label for="draftStart">Tanggal Mulai</label>
+                <input id="draftStart" type="date" value="2027-04-24" required>
+              </div>
+              <div class="field">
+                <label for="draftEnd">Tanggal Selesai</label>
+                <input id="draftEnd" type="date" value="2027-04-24" required>
+              </div>
+            </div>
+            <div class="field-row-2">
+              <div class="field">
+                <label for="draftKind">Jenis Kegiatan</label>
+                <select id="draftKind">
+                  <option value="Kegiatan Utama">Kegiatan Utama</option>
+                  <option value="Rutin / Sampingan">Rutin / Sampingan</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="draftCertainty">Kepastian Tanggal</label>
+                <select id="draftCertainty">
+                  <option value="Pasti">Pasti</option>
+                  <option value="Opsi Kemungkinan">Opsi Kemungkinan</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-row-2">
+              <div class="field">
+                <label for="draftGroupOpsi">Grup Opsi (Opsional)</label>
+                <input id="draftGroupOpsi" type="text" maxlength="40" placeholder="Misal: muker-2027">
+              </div>
+              <div class="field">
+                <label for="draftStatus">Status Rencana</label>
+                <select id="draftStatus">
+                  <option value="Rencana">Rencana</option>
+                  <option value="Berjalan">Berjalan</option>
+                  <option value="Ditunda">Ditunda</option>
+                  <option value="Selesai">Selesai</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Cek Aturan Bentrok</button>
+            <div id="conflictCheckResult" class="notice-box" hidden aria-live="polite"></div>
+          </form>
+        </section>
+      </div>
+
+      <!-- AUDIT LOG -->
+      <section class="panel admin-audit-panel" aria-labelledby="auditTitle">
+        <div class="panel-head">
+          <h2 id="auditTitle">Audit Log Terbaru</h2>
+          <span class="muted-text">Tercatat otomatis pada setiap perubahan status</span>
+        </div>
+        <div id="adminAuditList" class="stack-xs"></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

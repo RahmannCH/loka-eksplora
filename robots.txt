@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /
+# Catatan: status saat ini masih pratinjau (noindex).
+# Ubah menjadi "Allow: /" dan tambahkan Sitemap saat Kabinet Loka Eksplora resmi dirilis publik.

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.env
+.env.local
+data/.local-aspirasi-store.json
+data/.local-audit-store.json
+*.log

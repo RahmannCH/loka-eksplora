@@ -1,0 +1,75 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-30",
+  "nama_kabinet": "Kabinet Loka Eksplora",
+  "nama_pendek": "Loka Eksplora",
+  "organisasi": "HIMAKOM FMIPA ULM",
+  "organisasi_lengkap": "Himpunan Mahasiswa Ilmu Komputer, Fakultas Matematika dan Ilmu Pengetahuan Alam, Universitas Lambung Mangkurat",
+  "periode": "2027",
+  "lokasi": "Banjarbaru, Kalimantan Selatan",
+  "zona_waktu": "Asia/Makassar",
+  "zona_waktu_label": "WITA (UTC+8)",
+  "status_rilis": "pratinjau",
+  "banner_status": "Pratinjau resmi persiapan Kabinet Loka Eksplora 2027. Data pengurus, jam, dan tautan pendaftaran akan diperbarui setelah penetapan resmi.",
+  "semboyan": "Bersatu, Maju, Bersama, Loka Eksplora.",
+  "ringkasan_hero": "Himpunan Mahasiswa Ilmu Komputer FMIPA Universitas Lambung Mangkurat periode 2027. Pusat informasi struktur, agenda kalender, program kerja, dan saluran resmi mahasiswa.",
+  "landasan_gerak": [
+    {
+      "kode": "01",
+      "istilah": "Koheren",
+      "padanan": "Bersatu",
+      "makna": "Selaras, berhubungan, dan kompak mencapai tujuan bersama mewujudkan Kabinet Loka Eksplora."
+    },
+    {
+      "kode": "02",
+      "istilah": "Kolaboratif",
+      "padanan": "Bersama",
+      "makna": "Membuka ruang kerja sama internal hingga eksternal bersama mahasiswa, instansi, dan mitra."
+    },
+    {
+      "kode": "03",
+      "istilah": "Progresif",
+      "padanan": "Maju",
+      "makna": "Mengedepankan perbaikan, pembaruan, dan kemajuan nyata dari periode sebelumnya."
+    }
+  ],
+  "visi": "Mewujudkan organisasi yang inklusif, profesional, dan berasaskan kekeluargaan. Bergerak secara koheren, berkolaborasi secara internal hingga eksternal, serta menyediakan tempat progresif untuk anggotanya.",
+  "misi": [
+    "Memfasilitasi ruang eksplorasi minat, bakat, dan potensi anggota secara optimal guna memberikan dampak positif bagi lingkungan.",
+    "Meningkatkan efisiensi serta kualitas tata kelola organisasi yang transparan, akuntabel, dan profesional untuk mendukung kinerja yang optimal.",
+    "Membangun ekosistem organisasi yang solid dan selaras dengan menguatkan sinergi serta kedekatan emosional guna menciptakan lingkungan kerja yang berasaskan kekeluargaan.",
+    "Mengoptimalkan ruang kolaborasi antar elemen internal sekaligus memperkuat jalinan kerja sama dengan instansi dan mitra eksternal guna mendukung keberlangsungan organisasi."
+  ],
+  "kontak_resmi": {
+    "instagram_handle": "@lokaeksplora",
+    "instagram_url": "https://instagram.com/lokaeksplora",
+    "email": "lokaeksplora@gmail.com",
+    "alamat_sekretariat": "Kampus FMIPA Universitas Lambung Mangkurat, Banjarbaru, Kalimantan Selatan (detail ruang sekretariat menyusul)",
+    "tautan_oprec": null,
+    "catatan_oprec": "Pendaftaran OPREC Gelombang 1 dimulai 5 Januari 2027. Tautan formulir resmi akan dipasang di sini dan diumumkan lewat @lokaeksplora."
+  },
+  "glosarium": [
+    { "singkatan": "HIMAKOM", "kepanjangan": "Himpunan Mahasiswa Ilmu Komputer FMIPA ULM" },
+    { "singkatan": "ICRC", "kepanjangan": "Internal Connections and Resource Control (di bawah Wakil Ketua)" },
+    { "singkatan": "OPREC", "kepanjangan": "Open Recruitment, seleksi terbuka calon pengurus" },
+    { "singkatan": "MUKER", "kepanjangan": "Musyawarah Kerja sekaligus pelantikan pengurus" },
+    { "singkatan": "LKMM Pra Dasar", "kepanjangan": "Latihan Kepemimpinan Manajemen Mahasiswa Pra Dasar" },
+    { "singkatan": "MUMAKOM", "kepanjangan": "Musyawarah Mahasiswa Ilmu Komputer (forum tertinggi HIMAKOM)" },
+    { "singkatan": "PDH", "kepanjangan": "Pakaian Dinas Harian" },
+    { "singkatan": "KTA", "kepanjangan": "Kartu Tanda Anggota" }
+  ],
+  "arsip_kabinet": [
+    {
+      "periode": "2027",
+      "nama": "Kabinet Loka Eksplora",
+      "status": "Persiapan Kepengurusan",
+      "catatan": "Periode kepengurusan HIMAKOM 2027 dengan landasan gerak Koheren, Kolaboratif, dan Progresif."
+    },
+    {
+      "periode": "2026",
+      "nama": "Kabinet Arunanta",
+      "status": "Periode Sebelumnya",
+      "catatan": "Ringkasan arsip resmi menunggu sinkronisasi dokumen LPJ MUMAKOM 2026."
+    }
+  ]
+}

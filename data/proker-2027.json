@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0.0",
+  "data_sync_status": "verified_from_drive_docs_and_xlsx",
+  "catatan_sinkronisasi": "41 program kerja terdata dari dokumen resmi kabinet, kalender HIMAKOM 2027, dan rekapitulasi program departemen. Pembaruan lanjutan akan diselaraskan setelah MUKER 2027.",
+  "programs": [
+    { "id": "bph-icrc", "unit": "BPH", "unit_label": "Wakil Ketua", "nama": "Internal Connections and Resource Control (ICRC)", "status_jadwal": "Sepanjang 2027", "deskripsi": "Optimalisasi pengelolaan SDM serta pemantauan koneksi dan kinerja pengurus HIMAKOM." },
+    { "id": "bph-kalender", "unit": "BPH", "unit_label": "Wakil Ketua", "nama": "Kalender HIMAKOM 2027", "status_jadwal": "Sepanjang 2027", "deskripsi": "Pengaturan, sinkronisasi jadwal, dan deteksi bentrok seluruh kegiatan HIMAKOM sepanjang 2027." },
+    { "id": "bph-muker", "unit": "BPH", "unit_label": "Pengurus Inti", "nama": "Musyawarah Kerja (MUKER) & Pelantikan", "status_jadwal": "Opsi Tanggal", "tanggal_ringkas": "Opsi: 27-28 Feb, 27-28 Mar, atau 3-4 Apr 2027", "deskripsi": "Forum penetapan program kerja satu periode sekaligus peresmian dan pelantikan pengurus Kabinet Loka Eksplora." },
+    { "id": "sekum-admin", "unit": "BPH", "unit_label": "Sekretaris Umum", "nama": "Pengelolaan Administrasi & Surat Menyurat", "status_jadwal": "Sepanjang 2027", "deskripsi": "Pencatatan administratif surat masuk-keluar serta pendampingan sekretaris kegiatan." },
+    { "id": "sekum-db", "unit": "BPH", "unit_label": "Sekretaris Umum", "nama": "Basis Data Anggota HIMAKOM", "status_jadwal": "Sepanjang 2027", "deskripsi": "Pendataan terstruktur anggota aktif HIMAKOM FMIPA ULM." },
+    { "id": "sekum-sekre", "unit": "BPH", "unit_label": "Sekretaris Umum", "nama": "Pengelolaan & Pemeliharaan Sekretariat", "status_jadwal": "Sepanjang 2027", "deskripsi": "Tata kelola ruang sekretariat, piket, dan perawatan fasilitas himpunan." },
+    { "id": "bendum-iuran", "unit": "BPH", "unit_label": "Bendahara Umum", "nama": "Iuran HIMAKOM", "status_jadwal": "Sepanjang 2027", "deskripsi": "Pengelolaan iuran organisasi secara tertib dan tercatat." },
+    { "id": "bendum-transparansi", "unit": "BPH", "unit_label": "Bendahara Umum", "nama": "Rekapitulasi & Transparansi Keuangan", "status_jadwal": "Sepanjang 2027", "deskripsi": "Pencatatan arus kas, pengawasan dana proker, dan publikasi laporan keuangan berkala." },
+
+    { "id": "hr-visit", "unit": "HR", "unit_label": "Hubungan dan Relasi", "nama": "HIMAKOM Visit (ORMAWA & Company Visit)", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Kunjungan silaturahmi ke ORMAWA, instansi, dan mitra eksternal untuk memperluas relasi serta wawasan organisasi." },
+    { "id": "hr-partnership", "unit": "HR", "unit_label": "Hubungan dan Relasi", "nama": "HIMAKOM Partnership", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Membangun kerja sama sponsor dan kemitraan strategis guna mendukung program kerja HIMAKOM." },
+    { "id": "hr-business", "unit": "HR", "unit_label": "Hubungan dan Relasi", "nama": "HIMAKOM Business & Pendataan Bisnis Ilkom", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Pendataan dan dukungan bagi mahasiswa Ilmu Komputer yang menjalankan usaha mandiri." },
+    { "id": "hr-code-commerce", "unit": "HR", "unit_label": "Hubungan dan Relasi", "nama": "Code Commerce", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Media promosi dan pengembangan bisnis warga HIMAKOM melalui platform digital." },
+    { "id": "hr-merch", "unit": "HR", "unit_label": "Hubungan dan Relasi", "nama": "Merchandise, PDH & KTA", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Pengadaan atribut resmi himpunan termasuk Pakaian Dinas Harian (PDH), Kartu Tanda Anggota (KTA), dan merchandise." },
+    { "id": "hr-inventaris-danusan", "unit": "HR", "unit_label": "Hubungan dan Relasi", "nama": "Penyewaan Inventaris & Danusan Event", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Layanan penyewaan barang inventaris dan usaha dana pada kegiatan atau program kerja." },
+
+    { "id": "psdm-to", "unit": "PSDM", "unit_label": "Pengembangan SDM", "nama": "Training Organization", "status_jadwal": "Terjadwal", "tanggal_ringkas": "24-25 April 2027", "deskripsi": "Pelatihan keorganisasian untuk membekali pengurus baru Kabinet Loka Eksplora." },
+    { "id": "psdm-lkmm-pd", "unit": "PSDM", "unit_label": "Pengembangan SDM", "nama": "LKMM Pra Dasar", "status_jadwal": "Terjadwal", "tanggal_ringkas": "21 Agu, 28 Agu, 11 Sep, 25-26 Sep 2027", "deskripsi": "Rangkaian Latihan Kepemimpinan Manajemen Mahasiswa Pra Dasar meliputi Audiensi, Indoor 1, Indoor 2, dan Outdoor." },
+    { "id": "psdm-pkkmb", "unit": "PSDM", "unit_label": "Pengembangan SDM", "nama": "PKKMB Program Studi", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Pengenalan kehidupan kampus dan orientasi mahasiswa baru Ilmu Komputer." },
+    { "id": "psdm-pemetaan", "unit": "PSDM", "unit_label": "Pengembangan SDM", "nama": "Pemetaan Kader", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Pendataan potensi, minat peran, dan kesiapan kaderisasi mahasiswa Ilmu Komputer." },
+    { "id": "psdm-suporteran", "unit": "PSDM", "unit_label": "Pengembangan SDM", "nama": "Suporteran", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Koordinasi dukungan warga Ilmu Komputer untuk delegasi lomba, olahraga, dan kegiatan kampus." },
+    { "id": "psdm-apresiasi", "unit": "PSDM", "unit_label": "Pengembangan SDM", "nama": "Apresiasi Staf dan Wisudawan", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Penghargaan bagi staf berdedikasi serta perayaan kelulusan wisudawan Ilmu Komputer." },
+    { "id": "psdm-forum", "unit": "PSDM", "unit_label": "Pengembangan SDM", "nama": "Forum Angkatan", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Ruang koordinasi lintas angkatan untuk persiapan agenda dan penyelarasan kebutuhan mahasiswa." },
+
+    { "id": "orse-pmb", "unit": "ORSE", "unit_label": "Olahraga dan Seni", "nama": "Pekan Minat Bakat (PMB)", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Ajang kompetisi olahraga dan apresiasi seni antar angkatan mahasiswa Ilmu Komputer." },
+    { "id": "orse-latrut-olahraga", "unit": "ORSE", "unit_label": "Olahraga dan Seni", "nama": "Latihan Rutin Olahraga", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Latihan rutin cabang badminton, voli, tenis meja, basket, dan futsal." },
+    { "id": "orse-fun-run", "unit": "ORSE", "unit_label": "Olahraga dan Seni", "nama": "Fun Run", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Agenda lari santai rutin bersama warga Ilmu Komputer." },
+    { "id": "orse-latrut-tari-esport", "unit": "ORSE", "unit_label": "Olahraga dan Seni", "nama": "Latihan Rutin Tari & Olahraga Elektronik", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Wadah pengembangan seni tari dan pembinaan tim olahraga elektronik HIMAKOM." },
+    { "id": "orse-info-seni", "unit": "ORSE", "unit_label": "Olahraga dan Seni", "nama": "Info Konser dan Seni Budaya", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Kurasi informasi konser, pertunjukan, dan agenda seni budaya relevan bagi mahasiswa." },
+
+    { "id": "sosma-pijar", "unit": "SOSMA", "unit_label": "Sosial Masyarakat", "nama": "Pijar HIMAKOM", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Program pengabdian masyarakat desa dengan implementasi bidang teknologi informasi." },
+    { "id": "sosma-rohani", "unit": "SOSMA", "unit_label": "Sosial Masyarakat", "nama": "Rohani", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Peringatan hari besar keagamaan, konten pengingat berkala, dan agenda kerohanian." },
+    { "id": "sosma-peduli", "unit": "SOSMA", "unit_label": "Sosial Masyarakat", "nama": "HIMAKOM Peduli", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Aksi sosial berbagi, penggalangan donasi, dan respon kemanusiaan." },
+
+    { "id": "kominfo-funpost", "unit": "KOMINFO", "unit_label": "Komunikasi dan Informasi", "nama": "Fun Post IG", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Konten ringan dan interaktif di Instagram resmi menyesuaikan materi tiap departemen." },
+    { "id": "kominfo-lomba", "unit": "KOMINFO", "unit_label": "Komunikasi dan Informasi", "nama": "Info Lomba dan Beasiswa", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Publikasi berkala peluang lomba dan beasiswa berkoordinasi dengan PADI." },
+    { "id": "kominfo-recap", "unit": "KOMINFO", "unit_label": "Komunikasi dan Informasi", "nama": "Feeds Activity Recap", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Live report, dokumentasi, dan video rekapitulasi kegiatan program kerja HIMAKOM." },
+    { "id": "kominfo-techpedia", "unit": "KOMINFO", "unit_label": "Komunikasi dan Informasi", "nama": "Tech Pedia", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Konten edukasi singkat seputar wawasan dan perkembangan teknologi informasi." },
+    { "id": "kominfo-struktural", "unit": "KOMINFO", "unit_label": "Komunikasi dan Informasi", "nama": "Struktural Kabinet", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Perancangan identitas visual departemen dan publikasi struktur resmi kabinet." },
+    { "id": "kominfo-appreciation", "unit": "KOMINFO", "unit_label": "Komunikasi dan Informasi", "nama": "Appreciation", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Publikasi apresiasi prestasi akademik, lomba, dan kontribusi organisasi berkoordinasi dengan PSDM." },
+
+    { "id": "harmoni-imwe", "unit": "HARMONI", "unit_label": "Hari dan Momen Inspiratif", "nama": "Imagine Week of HIMAKOM", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Perayaan ulang tahun HIMAKOM yang melibatkan pihak internal maupun eksternal kampus untuk memperkuat relasi dan eksistensi himpunan." },
+    { "id": "harmoni-rakel", "unit": "HARMONI", "unit_label": "Hari dan Momen Inspiratif", "nama": "Rakat Keluarga HIMAKOM", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Pertemuan kekeluargaan untuk mempererat silaturahmi dan solidaritas warga HIMAKOM." },
+
+    { "id": "padi-htc", "unit": "PADI", "unit_label": "Pengembangan Akademik & Teknologi", "nama": "HIMAKOM Tech Club", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Kelas pelatihan dan mentoring teknis terpisah di bidang Web, IoT, Cyber Security, dan Labs." },
+    { "id": "padi-cendekia", "unit": "PADI", "unit_label": "Pengembangan Akademik & Teknologi", "nama": "HIMAKOM Cendekia", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Kurasi info lomba dan beasiswa, responsi akademik, serta pendampingan kompetisi (PKM, P2MW, Satria Data)." },
+    { "id": "padi-bytecomp", "unit": "PADI", "unit_label": "Pengembangan Akademik & Teknologi", "nama": "Borneo Youth Tech Competition (BYTECOMP)", "status_jadwal": "Belum Dijadwalkan", "deskripsi": "Kompetisi teknologi informasi yang memperluas jangkauan peserta dan prestasi mahasiswa." },
+    { "id": "padi-kalender-akademik", "unit": "PADI", "unit_label": "Pengembangan Akademik & Teknologi", "nama": "Kalender Akademik", "status_jadwal": "Sepanjang 2027", "deskripsi": "Informasi jadwal akademik penting program studi Ilmu Komputer untuk membantu perencanaan studi mahasiswa." }
+  ]
+}

@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#021446">
+  <meta name="description" content="Portal publik Kabinet Loka Eksplora HIMAKOM FMIPA Universitas Lambung Mangkurat periode 2027. Informasi struktur, program kerja, kalender 2027, dan saluran resmi.">
+  <link rel="canonical" href="https://loka-eksplora.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://loka-eksplora.vercel.app/">
+  <meta property="og:title" content="Kabinet Loka Eksplora | HIMAKOM FMIPA ULM 2027">
+  <meta property="og:description" content="Koheren, Kolaboratif, Progresif. Informasi resmi struktur jabatan, program kerja, kalender 2027, dan saluran aspirasi HIMAKOM FMIPA ULM.">
+  <meta property="og:image" content="https://loka-eksplora.vercel.app/assets/og-loka-eksplora.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Kabinet Loka Eksplora | HIMAKOM FMIPA ULM 2027">
+  <meta name="twitter:description" content="Portal informasi HIMAKOM FMIPA ULM periode 2027: struktur, program kerja, kalender WITA, dan ruang aspirasi.">
+  <meta name="twitter:image" content="https://loka-eksplora.vercel.app/assets/og-loka-eksplora.png">
+  <title>Kabinet Loka Eksplora | HIMAKOM FMIPA ULM 2027</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/assets/favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Lewati ke konten utama</a>
+
+  <aside class="status-bar" aria-label="Status pratinjau situs">
+    <div class="container status-bar-inner">
+      <span id="statusBannerText">Pratinjau 2027 · Data pengurus &amp; jam menyusul.</span>
+      <span class="tabular" id="witaClockLabel">WITA · Asia/Makassar</span>
+    </div>
+  </aside>
+
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a class="brand" href="#beranda" aria-label="Beranda Kabinet Loka Eksplora">
+        <span class="brand-badge">
+          <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="38" height="38">
+        </span>
+        <span class="brand-copy">
+          <strong>Loka Eksplora</strong>
+          <small>HIMAKOM FMIPA ULM 2027</small>
+        </span>
+      </a>
+
+      <nav id="siteNav" class="site-nav" aria-label="Navigasi Utama">
+        <a href="#beranda" class="nav-link is-active">Beranda</a>
+        <a href="#tentang" class="nav-link">Tentang</a>
+        <a href="#organisasi" class="nav-link">Organisasi</a>
+        <a href="#proker" class="nav-link">Proker</a>
+        <a href="#kalender" class="nav-link">Kalender</a>
+        <a href="#kontak" class="nav-link">Kontak</a>
+      </nav>
+
+      <button id="menuToggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="Buka menu navigasi">
+        <span class="menu-toggle-lines" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <div id="dataErrorBanner" class="container data-error-wrap" hidden role="alert">
+      <div class="data-error-banner">
+        <span id="dataErrorText">Sebagian data portal belum dapat dimuat. Periksa koneksi lalu coba lagi.</span>
+        <button type="button" class="btn btn-quiet btn-sm" id="dataRetryBtn">Coba Muat Ulang</button>
+      </div>
+    </div>
+
+    <!-- 1. BERANDA (Asymmetric Split + Deep Navy Anchor) -->
+    <section class="hero" id="beranda" aria-labelledby="heroTitle">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="kicker-plain">HIMAKOM FMIPA ULM / Periode 2027</p>
+          <h1 id="heroTitle">Kabinet Loka Eksplora</h1>
+          <p class="hero-lead">Himpunan Mahasiswa Ilmu Komputer FMIPA Universitas Lambung Mangkurat periode 2027. Pusat informasi struktur jabatan, agenda kalender, program kerja, dan saluran resmi mahasiswa.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#kalender">Lihat Kalender 2027</a>
+            <button type="button" class="btn btn-quiet" id="jumpOprecBtn">Jadwal OPREC 2027</button>
+          </div>
+          <div class="hero-affiliations" aria-label="Afiliasi Institusi">
+            <img src="/assets/logo-ulm.webp" alt="Lambang Universitas Lambung Mangkurat" width="28" height="28">
+            <img src="/assets/logo-himakom.webp" alt="Logo HIMAKOM FMIPA ULM" width="28" height="28">
+            <span>Fakultas MIPA, Universitas Lambung Mangkurat, Banjarbaru</span>
+          </div>
+        </div>
+
+        <figure class="hero-emblem-card" aria-label="Identitas visual Kabinet Loka Eksplora">
+          <div class="hero-emblem-stage">
+            <img src="/assets/logo-loka-mark.webp" alt="Monogram Loka Eksplora berwarna biru navy dan putih dengan bintang empat arah" width="210" height="198" fetchpriority="high">
+          </div>
+          <dl class="hero-facts" aria-label="Ringkasan data terverifikasi">
+            <div class="hero-fact">
+              <dt>Departemen</dt>
+              <dd id="factDeptCount">7</dd>
+            </div>
+            <div class="hero-fact">
+              <dt>Agenda 2027</dt>
+              <dd id="factAgendaCount">13</dd>
+            </div>
+            <div class="hero-fact">
+              <dt>Program Terdata</dt>
+              <dd id="factProkerCount">41</dd>
+            </div>
+          </dl>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 2. TENTANG & LANDASAN GERAK -->
+    <section class="section section-subtle" id="tentang" aria-labelledby="tentangTitle">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker-plain">Tentang Kabinet</p>
+          <h2 id="tentangTitle">Arah gerak, visi, dan misi 2027</h2>
+          <p class="muted-text">Bersatu, Maju, Bersama, Loka Eksplora. Disusun sebagai pedoman kerja kepengurusan HIMAKOM FMIPA ULM periode 2027.</p>
+        </div>
+
+        <div class="about-grid">
+          <div>
+            <div class="visi-block">
+              <h3>Visi</h3>
+              <p class="visi-quote" id="visiText">Mewujudkan organisasi yang inklusif, profesional, dan berasaskan kekeluargaan. Bergerak secara koheren, berkolaborasi secara internal hingga eksternal, serta menyediakan tempat progresif untuk anggotanya.</p>
+            </div>
+            <div class="misi-block">
+              <h3>Misi</h3>
+              <ol class="misi-list" id="misiList">
+                <li><span class="misi-num">01</span><span>Memfasilitasi ruang eksplorasi minat, bakat, dan potensi anggota secara optimal guna memberikan dampak positif bagi lingkungan.</span></li>
+                <li><span class="misi-num">02</span><span>Meningkatkan efisiensi serta kualitas tata kelola organisasi yang transparan, akuntabel, dan profesional untuk mendukung kinerja yang optimal.</span></li>
+                <li><span class="misi-num">03</span><span>Membangun ekosistem organisasi yang solid dan selaras dengan menguatkan sinergi serta kedekatan emosional guna menciptakan lingkungan kerja yang berasaskan kekeluargaan.</span></li>
+                <li><span class="misi-num">04</span><span>Mengoptimalkan ruang kolaborasi antar elemen internal sekaligus memperkuat jalinan kerja sama dengan instansi dan mitra eksternal guna mendukung keberlangsungan organisasi.</span></li>
+              </ol>
+            </div>
+          </div>
+
+          <aside class="landasan-panel" aria-labelledby="landasanTitle">
+            <h3 id="landasanTitle">Landasan Gerak</h3>
+            <p class="muted-xs">Tiga nilai kerja utama Kabinet Loka Eksplora periode 2027.</p>
+            <div class="landasan-rows" id="landasanRows">
+              <div class="landasan-row">
+                <div class="landasan-row-head">
+                  <strong>Koheren</strong>
+                  <span class="landasan-tag">Bersatu</span>
+                </div>
+                <p class="muted-text">Selaras, berhubungan, dan kompak mencapai tujuan bersama mewujudkan Kabinet Loka Eksplora.</p>
+              </div>
+              <div class="landasan-row">
+                <div class="landasan-row-head">
+                  <strong>Kolaboratif</strong>
+                  <span class="landasan-tag">Bersama</span>
+                </div>
+                <p class="muted-text">Membuka ruang kerja sama internal hingga eksternal bersama mahasiswa, instansi, dan mitra.</p>
+              </div>
+              <div class="landasan-row">
+                <div class="landasan-row-head">
+                  <strong>Progresif</strong>
+                  <span class="landasan-tag">Maju</span>
+                </div>
+                <p class="muted-text">Mengedepankan perbaikan, pembaruan, dan kemajuan nyata dari periode sebelumnya.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ORGANISASI (Jabatan & Mandat Saja) -->
+    <section class="section" id="organisasi" aria-labelledby="organisasiTitle">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker-plain">Struktur Organisasi</p>
+          <h2 id="organisasiTitle">Jabatan dan pembagian peran</h2>
+          <p class="muted-text" id="orgPublicNote">Struktur menampilkan jabatan dan mandat kerja tanpa nama personal atau foto hingga pelantikan resmi pada MUKER 2027.</p>
+        </div>
+
+        <div class="filter-bar" id="orgFilterBar" aria-label="Saring tingkat struktur organisasi">
+          <button type="button" class="filter-btn is-active" data-org-filter="all" aria-pressed="true">Semua Struktur</button>
+          <button type="button" class="filter-btn" data-org-filter="dpo" aria-pressed="false">DPO</button>
+          <button type="button" class="filter-btn" data-org-filter="bph" aria-pressed="false">BPH</button>
+          <button type="button" class="filter-btn" data-org-filter="departemen" aria-pressed="false">7 Departemen</button>
+        </div>
+
+        <div class="org-stack" id="orgContainer">
+          <p class="loading-inline" id="orgLoadingState">Memuat struktur organisasi 2027...</p>
+          <noscript>
+            <p class="notice-strip">Aktifkan JavaScript untuk menyaring struktur organisasi, program kerja, dan kalender 2027 secara interaktif.</p>
+          </noscript>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. PROGRAM KERJA (Direktori Terstruktur + Pencarian + Detail Dialog) -->
+    <section class="section section-subtle" id="proker" aria-labelledby="prokerTitle">
+      <div class="container">
+        <div class="section-head-split">
+          <div class="section-head">
+            <p class="kicker-plain">Program Kerja 2027</p>
+            <h2 id="prokerTitle">Rencana program kerja per unit</h2>
+            <p class="muted-text">Klik baris program mana saja untuk melihat penjelasan lengkap, penanggung jawab unit, dan status penjadwalannya.</p>
+          </div>
+          <span class="status-pill status-info tabular" id="prokerCounter" aria-live="polite">Memuat program...</span>
+        </div>
+
+        <div class="notice-strip" id="prokerSyncNote" role="note">
+          41 program kerja terdata dari dokumen kabinet. Penyelarasan jadwal tiap departemen diperbarui bertahap setelah MUKER 2027.
+        </div>
+
+        <div class="proker-controls">
+          <div class="search-row">
+            <label for="prokerSearch" class="sr-only">Cari program kerja</label>
+            <input id="prokerSearch" class="search-input" type="search" placeholder="Cari program kerja (contoh: Tech Club, Imagine Week, LKMM)..." autocomplete="off">
+          </div>
+          <div class="filter-bar" id="prokerFilterBar" aria-label="Saring program kerja berdasarkan unit atau departemen">
+            <button type="button" class="filter-btn is-active" data-proker-unit="all" aria-pressed="true">Semua (41)</button>
+            <button type="button" class="filter-btn" data-proker-unit="BPH" aria-pressed="false">BPH (8)</button>
+            <button type="button" class="filter-btn" data-proker-unit="HR" aria-pressed="false">HR (6)</button>
+            <button type="button" class="filter-btn" data-proker-unit="PSDM" aria-pressed="false">PSDM (7)</button>
+            <button type="button" class="filter-btn" data-proker-unit="ORSE" aria-pressed="false">ORSE (5)</button>
+            <button type="button" class="filter-btn" data-proker-unit="SOSMA" aria-pressed="false">SOSMA (3)</button>
+            <button type="button" class="filter-btn" data-proker-unit="KOMINFO" aria-pressed="false">KOMINFO (6)</button>
+            <button type="button" class="filter-btn" data-proker-unit="HARMONI" aria-pressed="false">HARMONI (2)</button>
+            <button type="button" class="filter-btn" data-proker-unit="PADI" aria-pressed="false">PADI (4)</button>
+          </div>
+        </div>
+
+        <div class="proker-list" id="prokerList">
+          <p class="loading-inline" id="prokerLoadingState">Memuat daftar program kerja 2027...</p>
+        </div>
+        <div class="empty-state" id="prokerEmpty" hidden role="status" aria-live="polite">
+          <strong>Tidak ada program kerja yang cocok.</strong>
+          <p class="muted-text">Coba ubah kata kunci atau pilih filter "Semua".</p>
+          <button type="button" class="btn btn-quiet btn-sm" id="prokerResetBtn">Tampilkan Semua Program</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. KALENDER HIMAKOM 2027 (WITA, 12 Bulan, Pasti vs Opsi, Logic Bentrok) -->
+    <section class="section" id="kalender" aria-labelledby="kalenderTitle">
+      <div class="container">
+        <div class="section-head-split">
+          <div class="section-head">
+            <p class="kicker-plain">Kalender HIMAKOM 2027</p>
+            <h2 id="kalenderTitle">Agenda terjadwal dan opsi tanggal</h2>
+            <p class="muted-text">Sumber tunggal dari Kalender HIMAKOM 2027 (WITA). Kegiatan berstatus Batal disembunyikan otomatis; opsi MUKER tampil terpisah sampai tanggal dikunci.</p>
+          </div>
+          <span class="status-pill status-neutral tabular" id="kalenderCounter" aria-live="polite">Memuat agenda...</span>
+        </div>
+
+        <div class="calendar-toolbar">
+          <div class="month-pills" id="monthFilterBar" aria-label="Saring agenda berdasarkan bulan 2027"></div>
+          <div class="calendar-subbar">
+            <div class="legend-inline" aria-label="Penjelasan singkat penanda jadwal">
+              <span><strong>Pasti:</strong> tanggal sudah ditetapkan</span>
+              <span><strong>Opsi Tanggal:</strong> alternatif belum final</span>
+              <span><strong>[DITUNDA]:</strong> agenda mengalami penundaan</span>
+              <span><strong>Warna garis:</strong> mengikuti kategori, kecuali ada warna khusus kegiatan</span>
+            </div>
+            <div>
+              <label for="categoryFilter" class="sr-only">Saring kategori kegiatan</label>
+              <select id="categoryFilter">
+                <option value="all">Semua Kategori</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="calendar-list" id="calendarList">
+          <p class="loading-inline" id="calendarLoadingState">Memuat agenda kalender WITA 2027...</p>
+        </div>
+        <div class="empty-state" id="calendarEmpty" hidden role="status" aria-live="polite">
+          <strong id="calendarEmptyTitle">Belum ada agenda publik pada bulan ini.</strong>
+          <p class="muted-text">Jadwal program kerja departemen akan ditambahkan bertahap setelah MUKER 2027.</p>
+          <button type="button" class="btn btn-quiet btn-sm" id="calendarResetBtn">Lihat Semua Bulan</button>
+        </div>
+
+        <details class="rules-details">
+          <summary>Aturan bentrok jadwal &amp; daftar agenda yang menunggu tanggal</summary>
+          <div class="rules-details-body">
+            <div>
+              <h4>Aturan Penjadwalan Kalender 2027</h4>
+              <ul class="plain-list" id="conflictRulesList"></ul>
+            </div>
+            <div>
+              <h4>Pengingat Agenda Belum Dijadwalkan</h4>
+              <ul class="plain-list" id="unscheduledList"></ul>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 6. KONTAK RESMI & RUANG ASPIRASI -->
+    <section class="section section-subtle" id="kontak" aria-labelledby="kontakTitle">
+      <div class="container contact-grid">
+        <div>
+          <div class="section-head">
+            <p class="kicker-plain">Kontak Resmi &amp; Informasi</p>
+            <h2 id="kontakTitle">Saluran komunikasi publik</h2>
+            <p class="muted-text">Gunakan kanal resmi di bawah untuk pertanyaan mahasiswa, kemitraan, maupun koordinasi kegiatan bersama Kabinet Loka Eksplora.</p>
+          </div>
+
+          <div class="channel-list">
+            <div class="channel-item">
+              <span>Instagram Resmi</span>
+              <a href="https://instagram.com/lokaeksplora" target="_blank" rel="noopener noreferrer">@lokaeksplora (buka di tab baru)</a>
+            </div>
+            <div class="channel-item">
+              <span>Email Resmi</span>
+              <a href="mailto:lokaeksplora@gmail.com">lokaeksplora@gmail.com</a>
+            </div>
+            <div class="channel-item">
+              <span>Lokasi Kampus</span>
+              <strong>Kampus FMIPA Universitas Lambung Mangkurat, Banjarbaru, Kalimantan Selatan</strong>
+              <p class="muted-xs">Detail ruang sekretariat resmi akan diperbarui setelah penetapan.</p>
+            </div>
+          </div>
+
+          <div class="oprec-box" id="oprecInfoBox">
+            <h3>Open Recruitment Pengurus 2027</h3>
+            <p>Gelombang 1: 5 sampai 15 Januari 2027 · Gelombang 2: 16 sampai 29 Januari 2027 · Wawancara: 30 Januari sampai 1 Februari 2027 · Pengumuman: 5 Februari 2027.</p>
+            <p id="oprecLinkStatus">Tautan formulir pendaftaran resmi belum ditautkan di halaman ini. Pantau pembaruan langsung lewat @lokaeksplora.</p>
+          </div>
+
+          <details class="rules-details glossary-details">
+            <summary>Glosarium singkatan HIMAKOM (PDH, KTA, ICRC, dll.)</summary>
+            <ul class="plain-list" id="glossaryList"></ul>
+          </details>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="kicker-plain">Ruang Aspirasi</p>
+              <h3>Sampaikan masukanmu</h3>
+            </div>
+            <span id="aspirasiModeBadge" class="status-pill status-neutral">Memeriksa kanal...</span>
+          </div>
+          <p class="muted-text aspirasi-intro">Masukan mahasiswa ditujukan ke unit terkait. Nama bersifat opsional (boleh anonim) dan tidak meminta NIM atau nomor pribadi.</p>
+
+          <form id="aspirasiForm" class="stack-md" novalidate>
+            <div class="field">
+              <label for="aspNama">Nama (Opsional, kosongkan jika anonim)</label>
+              <input id="aspNama" name="nama" type="text" maxlength="80" placeholder="Anonim diizinkan">
+            </div>
+
+            <div class="field">
+              <label for="aspTujuan">Unit atau Departemen Tujuan *</label>
+              <select id="aspTujuan" name="tujuan" required>
+                <option value="">Pilih tujuan aspirasi...</option>
+                <option value="UMUM">Umum / Seluruh Kabinet</option>
+                <option value="BPH">Badan Pengurus Harian (BPH / ICRC)</option>
+                <option value="DPO">Dewan Pertimbangan Organisasi (DPO)</option>
+                <option value="HR">HR (Hubungan dan Relasi)</option>
+                <option value="PSDM">PSDM (Pengembangan SDM)</option>
+                <option value="ORSE">ORSE (Olahraga dan Seni)</option>
+                <option value="SOSMA">SOSMA (Sosial Masyarakat)</option>
+                <option value="KOMINFO">KOMINFO (Komunikasi dan Informasi)</option>
+                <option value="HARMONI">HARMONI (Hari dan Momen Inspiratif)</option>
+                <option value="PADI">PADI (Pengembangan Akademik dan Teknologi)</option>
+              </select>
+              <span id="aspTujuanError" class="field-error" hidden></span>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="aspPesan">Pesan Aspirasi *</label>
+                <span class="muted-xs tabular" id="aspCounter">0 / 1000</span>
+              </div>
+              <textarea id="aspPesan" name="pesan" maxlength="1000" placeholder="Tulis masukan, saran kegiatan, atau kendala yang perlu diperhatikan pengurus (minimal 10 karakter)..." required></textarea>
+              <span id="aspPesanError" class="field-error" hidden></span>
+            </div>
+
+            <div id="aspFeedback" class="form-status-box" hidden role="status" aria-live="polite"></div>
+
+            <button type="submit" class="btn btn-primary" id="aspSubmitBtn">Kirim Aspirasi</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARSIP RINGKAS (Data Terverifikasi Saja) -->
+    <section class="section" aria-labelledby="arsipTitle">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker-plain">Rekam Periode</p>
+          <h2 id="arsipTitle">Arsip kepengurusan</h2>
+        </div>
+        <div class="archive-grid" id="archiveGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a class="brand" href="#beranda">
+            <span class="brand-badge">
+              <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="38" height="38">
+            </span>
+            <span class="brand-copy">
+              <strong>Kabinet Loka Eksplora</strong>
+              <small>HIMAKOM FMIPA ULM · Periode 2027</small>
+            </span>
+          </a>
+          <p>Himpunan Mahasiswa Ilmu Komputer, Fakultas Matematika dan Ilmu Pengetahuan Alam, Universitas Lambung Mangkurat, Banjarbaru.</p>
+        </div>
+
+        <div class="footer-cols">
+          <div class="footer-col">
+            <strong>Navigasi</strong>
+            <a href="#tentang">Tentang Kabinet</a>
+            <a href="#organisasi">Struktur Jabatan</a>
+            <a href="#proker">Program Kerja</a>
+            <a href="#kalender">Kalender 2027</a>
+          </div>
+          <div class="footer-col">
+            <strong>Saluran</strong>
+            <a href="https://instagram.com/lokaeksplora" target="_blank" rel="noopener noreferrer">Instagram @lokaeksplora</a>
+            <a href="mailto:lokaeksplora@gmail.com">lokaeksplora@gmail.com</a>
+            <a href="#kontak">Ruang Aspirasi</a>
+            <a href="/admin">Portal Pengurus</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2027 HIMAKOM FMIPA ULM · Kabinet Loka Eksplora</span>
+        <a href="#beranda">Kembali ke Atas</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- DETAIL MODAL (Scoped strictly per active dataset: Kalender OR Proker) -->
+  <div id="detailModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-dialog" tabindex="-1">
+      <div class="modal-head">
+        <div>
+          <p class="kicker-plain" id="modalKicker">Detail</p>
+          <h2 id="modalTitle">Judul</h2>
+        </div>
+        <button type="button" class="modal-close" data-modal-close aria-label="Tutup jendela detail">✕</button>
+      </div>
+      <dl class="modal-meta-grid" id="modalMeta"></dl>
+      <p id="modalDescription"></p>
+      <div id="modalExtra" hidden></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-quiet btn-sm" id="modalPrevBtn">Sebelumnya</button>
+        <span class="muted-xs tabular" id="modalPosLabel">1 / 1</span>
+        <button type="button" class="btn btn-quiet btn-sm" id="modalNextBtn">Selanjutnya</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
