@@ -2,12 +2,14 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#021446">
   <meta name="description" content="Portal publik Kabinet Loka Eksplora HIMAKOM FMIPA Universitas Lambung Mangkurat periode 2027. Informasi struktur, program kerja, kalender 2027, dan saluran resmi.">
   <link rel="canonical" href="https://loka-eksplora.vercel.app/">
   <meta property="og:type" content="website">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:site_name" content="Kabinet Loka Eksplora 2027">
   <meta property="og:url" content="https://loka-eksplora.vercel.app/">
   <meta property="og:title" content="Kabinet Loka Eksplora | HIMAKOM FMIPA ULM 2027">
   <meta property="og:description" content="Koheren, Kolaboratif, Progresif. Informasi resmi struktur jabatan, program kerja, kalender 2027, dan saluran aspirasi HIMAKOM FMIPA ULM.">
@@ -34,7 +36,7 @@
 
   <aside class="status-bar" aria-label="Status pratinjau situs">
     <div class="container status-bar-inner">
-      <span id="statusBannerText">Pratinjau 2027 · Data pengurus &amp; jam menyusul.</span>
+      <span id="statusBannerText">Pratinjau 2027 · Info jam menyusul</span>
       <span class="tabular" id="witaClockLabel">WITA · Asia/Makassar</span>
     </div>
   </aside>
@@ -43,7 +45,7 @@
     <div class="container header-inner">
       <a class="brand" href="#beranda" aria-label="Beranda Kabinet Loka Eksplora">
         <span class="brand-badge">
-          <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="38" height="38">
+          <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="38" height="38" decoding="sync" fetchpriority="high">
         </span>
         <span class="brand-copy">
           <strong>Loka Eksplora</strong>
@@ -71,7 +73,7 @@
   <main id="main">
     <div id="dataErrorBanner" class="container data-error-wrap" hidden role="alert">
       <div class="data-error-banner">
-        <span id="dataErrorText">Sebagian data portal belum dapat dimuat. Periksa koneksi lalu coba lagi.</span>
+        <span id="dataErrorText">Sebagian data portal belum berhasil dimuat. Coba cek koneksi kamu lalu muat ulang ya.</span>
         <button type="button" class="btn btn-quiet btn-sm" id="dataRetryBtn">Coba Muat Ulang</button>
       </div>
     </div>
@@ -88,8 +90,8 @@
             <button type="button" class="btn btn-quiet" id="jumpOprecBtn">Jadwal OPREC 2027</button>
           </div>
           <div class="hero-affiliations" aria-label="Afiliasi Institusi">
-            <img src="/assets/logo-ulm.webp" alt="Lambang Universitas Lambung Mangkurat" width="28" height="28">
-            <img src="/assets/logo-himakom.webp" alt="Logo HIMAKOM FMIPA ULM" width="28" height="28">
+            <img src="/assets/logo-ulm.webp" alt="Lambang Universitas Lambung Mangkurat" width="28" height="28" decoding="async">
+            <img src="/assets/logo-himakom.webp" alt="Logo HIMAKOM FMIPA ULM" width="28" height="28" decoding="async">
             <span>Fakultas MIPA, Universitas Lambung Mangkurat, Banjarbaru</span>
           </div>
         </div>
@@ -205,7 +207,7 @@
           <div class="section-head">
             <p class="kicker-plain">Program Kerja 2027</p>
             <h2 id="prokerTitle">Rencana program kerja per unit</h2>
-            <p class="muted-text">Klik baris program mana saja untuk melihat penjelasan lengkap, penanggung jawab unit, dan status penjadwalannya.</p>
+            <p class="muted-text">Klik baris program mana saja buat lihat penjelasan lengkap, unit penanggung jawab, dan status jadwalnya.</p>
           </div>
           <span class="status-pill status-info tabular" id="prokerCounter" aria-live="polite">Memuat program...</span>
         </div>
@@ -217,7 +219,7 @@
         <div class="proker-controls">
           <div class="search-row">
             <label for="prokerSearch" class="sr-only">Cari program kerja</label>
-            <input id="prokerSearch" class="search-input" type="search" placeholder="Cari program kerja (contoh: Tech Club, Imagine Week, LKMM)..." autocomplete="off">
+            <input id="prokerSearch" class="search-input" type="search" enterkeyhint="search" placeholder="Cari program kerja (contoh: Tech Club, Imagine Week, LKMM)..." autocomplete="off">
           </div>
           <div class="filter-bar" id="prokerFilterBar" aria-label="Saring program kerja berdasarkan unit atau departemen">
             <button type="button" class="filter-btn is-active" data-proker-unit="all" aria-pressed="true">Semua (41)</button>
@@ -236,8 +238,8 @@
           <p class="loading-inline" id="prokerLoadingState">Memuat daftar program kerja 2027...</p>
         </div>
         <div class="empty-state" id="prokerEmpty" hidden role="status" aria-live="polite">
-          <strong>Tidak ada program kerja yang cocok.</strong>
-          <p class="muted-text">Coba ubah kata kunci atau pilih filter "Semua".</p>
+          <strong>Belum ada program kerja yang cocok.</strong>
+          <p class="muted-text">Coba ganti kata kunci atau pilih filter "Semua".</p>
           <button type="button" class="btn btn-quiet btn-sm" id="prokerResetBtn">Tampilkan Semua Program</button>
         </div>
       </div>
@@ -249,7 +251,7 @@
         <div class="section-head-split">
           <div class="section-head">
             <p class="kicker-plain">Kalender HIMAKOM 2027</p>
-            <h2 id="kalenderTitle">Agenda terjadwal dan opsi tanggal</h2>
+            <h2 id="kalenderTitle" tabindex="-1">Agenda terjadwal dan opsi tanggal</h2>
             <p class="muted-text">Sumber tunggal dari Kalender HIMAKOM 2027 (WITA). Kegiatan berstatus Batal disembunyikan otomatis; opsi MUKER tampil terpisah sampai tanggal dikunci.</p>
           </div>
           <span class="status-pill status-neutral tabular" id="kalenderCounter" aria-live="polite">Memuat agenda...</span>
@@ -286,11 +288,11 @@
           <summary>Aturan bentrok jadwal &amp; daftar agenda yang menunggu tanggal</summary>
           <div class="rules-details-body">
             <div>
-              <h4>Aturan Penjadwalan Kalender 2027</h4>
+              <h3>Aturan Penjadwalan Kalender 2027</h3>
               <ul class="plain-list" id="conflictRulesList"></ul>
             </div>
             <div>
-              <h4>Pengingat Agenda Belum Dijadwalkan</h4>
+              <h3>Pengingat Agenda Belum Dijadwalkan</h3>
               <ul class="plain-list" id="unscheduledList"></ul>
             </div>
           </div>
@@ -305,7 +307,7 @@
           <div class="section-head">
             <p class="kicker-plain">Kontak Resmi &amp; Informasi</p>
             <h2 id="kontakTitle">Saluran komunikasi publik</h2>
-            <p class="muted-text">Gunakan kanal resmi di bawah untuk pertanyaan mahasiswa, kemitraan, maupun koordinasi kegiatan bersama Kabinet Loka Eksplora.</p>
+            <p class="muted-text">Kamu bisa pakai kanal resmi di bawah buat tanya seputar kegiatan, kerja sama, atau koordinasi bareng Kabinet Loka Eksplora.</p>
           </div>
 
           <div class="channel-list">
@@ -344,17 +346,17 @@
             </div>
             <span id="aspirasiModeBadge" class="status-pill status-neutral">Memeriksa kanal...</span>
           </div>
-          <p class="muted-text aspirasi-intro">Masukan mahasiswa ditujukan ke unit terkait. Nama bersifat opsional (boleh anonim) dan tidak meminta NIM atau nomor pribadi.</p>
+          <p class="muted-text aspirasi-intro">Masukan dari kamu langsung diteruskan ke unit terkait. Nama sifatnya opsional (boleh anonim) dan kami tidak meminta NIM ataupun nomor pribadi.</p>
 
           <form id="aspirasiForm" class="stack-md" novalidate>
             <div class="field">
-              <label for="aspNama">Nama (Opsional, kosongkan jika anonim)</label>
-              <input id="aspNama" name="nama" type="text" maxlength="80" placeholder="Anonim diizinkan">
+              <label for="aspNama">Nama (Opsional, kosongkan kalau mau anonim)</label>
+              <input id="aspNama" name="nama" type="text" maxlength="80" placeholder="Boleh dikosongkan (anonim)">
             </div>
 
             <div class="field">
               <label for="aspTujuan">Unit atau Departemen Tujuan *</label>
-              <select id="aspTujuan" name="tujuan" required>
+              <select id="aspTujuan" name="tujuan" aria-describedby="aspTujuanError" required>
                 <option value="">Pilih tujuan aspirasi...</option>
                 <option value="UMUM">Umum / Seluruh Kabinet</option>
                 <option value="BPH">Badan Pengurus Harian (BPH / ICRC)</option>
@@ -375,7 +377,7 @@
                 <label for="aspPesan">Pesan Aspirasi *</label>
                 <span class="muted-xs tabular" id="aspCounter">0 / 1000</span>
               </div>
-              <textarea id="aspPesan" name="pesan" maxlength="1000" placeholder="Tulis masukan, saran kegiatan, atau kendala yang perlu diperhatikan pengurus (minimal 10 karakter)..." required></textarea>
+              <textarea id="aspPesan" name="pesan" maxlength="1000" aria-describedby="aspPesanError" placeholder="Tulis saran kegiatan, masukan, atau kendala yang perlu diperhatikan pengurus (minimal 10 karakter)..." required></textarea>
               <span id="aspPesanError" class="field-error" hidden></span>
             </div>
 
@@ -383,12 +385,27 @@
 
             <button type="submit" class="btn btn-primary" id="aspSubmitBtn">Kirim Aspirasi</button>
           </form>
+
+          <div class="ticket-check-section">
+            <div class="ticket-check-head">
+              <h3>Cek status tiket aspirasi</h3>
+              <p class="muted-xs" id="ticketCheckHint">Masukkan kode tiket (contoh: ASP-27-1A2B3C) buat pantau progres tindak lanjut unit terkait.</p>
+            </div>
+            <form id="ticketCheckForm" class="ticket-check-form" novalidate>
+              <label for="ticketCodeInput" class="sr-only">Kode tiket aspirasi</label>
+              <div class="ticket-check-row">
+                <input id="ticketCodeInput" name="ticket" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="16" placeholder="ASP-27-XXXXXX" aria-describedby="ticketCheckHint">
+                <button type="submit" class="btn btn-quiet" id="ticketCheckBtn">Cek Status</button>
+              </div>
+              <div id="ticketCheckResult" class="form-status-box" hidden role="status" aria-live="polite"></div>
+            </form>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- ARSIP RINGKAS (Data Terverifikasi Saja) -->
-    <section class="section" aria-labelledby="arsipTitle">
+    <section class="section" id="arsip" aria-labelledby="arsipTitle">
       <div class="container">
         <div class="section-head">
           <p class="kicker-plain">Rekam Periode</p>
@@ -405,7 +422,7 @@
         <div class="footer-brand">
           <a class="brand" href="#beranda">
             <span class="brand-badge">
-              <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="38" height="38">
+              <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="38" height="38" decoding="async">
             </span>
             <span class="brand-copy">
               <strong>Kabinet Loka Eksplora</strong>

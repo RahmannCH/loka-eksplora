@@ -77,6 +77,14 @@ function readBody(req) {
   });
 }
 
+function applySecurityHeaders(res) {
+  for (const [key, val] of Object.entries(SECURITY_HEADERS)) {
+    if (!res.hasHeader(key)) {
+      res.setHeader(key, val);
+    }
+  }
+}
+
 function wrapRes(res) {
   res.status = (code) => {
     res.statusCode = code;
@@ -84,8 +92,8 @@ function wrapRes(res) {
   };
   res.json = (obj) => {
     if (!res.headersSent) {
+      applySecurityHeaders(res);
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
     }
     res.end(JSON.stringify(obj));
     return res;
@@ -99,6 +107,7 @@ const server = createServer(async (req, res) => {
   try {
     parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
   } catch {
+    applySecurityHeaders(res);
     res.status(400).end('Bad Request');
     return;
   }
@@ -107,6 +116,7 @@ const server = createServer(async (req, res) => {
   try {
     pathname = decodeURIComponent(parsedUrl.pathname);
   } catch {
+    applySecurityHeaders(res);
     res.status(400).end('Bad Request');
     return;
   }
@@ -126,7 +136,7 @@ const server = createServer(async (req, res) => {
   if (pathname.startsWith('/api/')) {
     const name = pathname.replace(/^\/api\//, '').replace(/[^a-zA-Z0-9_-]/g, '');
     const handlerPath = path.join(ROOT, 'api', `${name}.js`);
-    if (!existsSync(handlerPath)) {
+    if (!name || !existsSync(handlerPath)) {
       res.status(404).json({ ok: false, error: 'Endpoint API tidak ditemukan.' });
       return;
     }

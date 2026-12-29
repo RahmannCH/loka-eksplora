@@ -10,7 +10,8 @@
   "zona_waktu": "Asia/Makassar",
   "zona_waktu_label": "WITA (UTC+8)",
   "status_rilis": "pratinjau",
-  "banner_status": "Pratinjau resmi persiapan Kabinet Loka Eksplora 2027. Data pengurus, jam, dan tautan pendaftaran akan diperbarui setelah penetapan resmi.",
+  "banner_status_ringkas": "Pratinjau 2027 · Info jam menyusul",
+  "banner_status": "Pratinjau resmi persiapan Kabinet Loka Eksplora 2027. Data pengurus, jam, dan tautan pendaftaran bakal diperbarui setelah penetapan resmi.",
   "semboyan": "Bersatu, Maju, Bersama, Loka Eksplora.",
   "ringkasan_hero": "Himpunan Mahasiswa Ilmu Komputer FMIPA Universitas Lambung Mangkurat periode 2027. Pusat informasi struktur, agenda kalender, program kerja, dan saluran resmi mahasiswa.",
   "landasan_gerak": [
@@ -46,7 +47,7 @@
     "email": "lokaeksplora@gmail.com",
     "alamat_sekretariat": "Kampus FMIPA Universitas Lambung Mangkurat, Banjarbaru, Kalimantan Selatan (detail ruang sekretariat menyusul)",
     "tautan_oprec": null,
-    "catatan_oprec": "Pendaftaran OPREC Gelombang 1 dimulai 5 Januari 2027. Tautan formulir resmi akan dipasang di sini dan diumumkan lewat @lokaeksplora."
+    "catatan_oprec": "Pendaftaran OPREC Gelombang 1 mulai 5 Januari 2027. Tautan formulir resminya bakal dipasang di sini dan diumumkan lewat @lokaeksplora."
   },
   "glosarium": [
     { "singkatan": "HIMAKOM", "kepanjangan": "Himpunan Mahasiswa Ilmu Komputer FMIPA ULM" },

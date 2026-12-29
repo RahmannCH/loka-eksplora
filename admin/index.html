@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#021446">
   <title>Portal Pengurus | Kabinet Loka Eksplora 2027</title>
@@ -21,7 +21,7 @@
     <div class="container header-inner">
       <a class="brand" href="/">
         <span class="brand-badge">
-          <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="36" height="36">
+          <img src="/assets/logo-loka-badge.webp" alt="Logo Kabinet Loka Eksplora" width="36" height="36" decoding="sync" fetchpriority="high">
         </span>
         <span class="brand-copy">
           <strong>Portal Pengurus</strong>
@@ -48,9 +48,12 @@
     <!-- LOGIN GATE -->
     <section id="adminLoginSection" class="admin-login-wrap" hidden aria-labelledby="adminLoginTitle">
       <div class="panel admin-login-card">
+        <div class="admin-login-brand">
+          <img src="/assets/logo-loka-mono-navy.svg" alt="Monogram Kabinet Loka Eksplora" width="60" height="57" class="admin-login-logo" decoding="async">
+        </div>
         <p class="kicker-plain">AKSES INTERNAL PENGURUS</p>
         <h1 id="adminLoginTitle">Masuk Portal Loka Eksplora</h1>
-        <p class="muted-text">Portal ini memakai autentikasi peran (RBAC) dan mencatat aksi perubahan ke audit log. Hubungi BPH Inti apabila kata sandi peran belum tersedia.</p>
+        <p class="muted-text">Portal ini pakai autentikasi peran (RBAC) dan mencatat setiap perubahan ke audit log. Hubungi BPH Inti kalau kamu belum pegang kata sandi peran.</p>
         <form id="adminLoginForm" class="stack-md" novalidate>
           <div class="field">
             <label for="adminName">Nama Tampilan Log</label>
@@ -81,7 +84,7 @@
           </div>
           <div class="field">
             <label for="adminPassphrase">Kata Sandi Akses</label>
-            <input id="adminPassphrase" name="passphrase" type="password" autocomplete="current-password" required>
+            <input id="adminPassphrase" name="passphrase" type="password" autocomplete="current-password" aria-describedby="adminLoginError" required>
           </div>
           <p id="adminLoginError" class="field-error" role="alert" hidden></p>
           <button type="submit" class="btn btn-primary" id="adminLoginSubmit">Masuk Portal</button>
@@ -114,6 +117,37 @@
             <h2 id="inboxTitle">Kotak Masuk Aspirasi</h2>
             <span class="muted-text" id="inboxCount">0 pesan</span>
           </div>
+          <div id="inboxToolbar" class="inbox-toolbar" hidden>
+            <div class="filter-bar inbox-status-pills" id="inboxStatusFilterBar" aria-label="Saring status aspirasi">
+              <button type="button" class="filter-btn is-active" data-inbox-status="all" aria-pressed="true">Semua</button>
+              <button type="button" class="filter-btn" data-inbox-status="masuk" aria-pressed="false">masuk</button>
+              <button type="button" class="filter-btn" data-inbox-status="diproses" aria-pressed="false">diproses</button>
+              <button type="button" class="filter-btn" data-inbox-status="selesai" aria-pressed="false">selesai</button>
+              <button type="button" class="filter-btn" data-inbox-status="arsip" aria-pressed="false">arsip</button>
+            </div>
+            <div class="inbox-toolbar-controls">
+              <div class="field inbox-search-field">
+                <label for="inboxSearch" class="sr-only">Cari tiket, pesan, atau catatan aspirasi</label>
+                <input id="inboxSearch" type="search" enterkeyhint="search" placeholder="Cari tiket atau pesan..." autocomplete="off">
+              </div>
+              <div class="field inbox-unit-field" id="inboxUnitFilterWrap">
+                <label for="inboxUnitFilter" class="sr-only">Saring unit tujuan aspirasi</label>
+                <select id="inboxUnitFilter">
+                  <option value="all">Semua Unit</option>
+                  <option value="UMUM">UMUM</option>
+                  <option value="BPH">BPH</option>
+                  <option value="DPO">DPO</option>
+                  <option value="HR">HR</option>
+                  <option value="PSDM">PSDM</option>
+                  <option value="ORSE">ORSE</option>
+                  <option value="SOSMA">SOSMA</option>
+                  <option value="KOMINFO">KOMINFO</option>
+                  <option value="HARMONI">HARMONI</option>
+                  <option value="PADI">PADI</option>
+                </select>
+              </div>
+            </div>
+          </div>
           <div id="adminAspirasiList" class="stack-sm"></div>
         </section>
 
@@ -122,7 +156,7 @@
           <div class="panel-head">
             <h2 id="checkerTitle">Uji Bentrok Kalender 2027</h2>
           </div>
-          <p class="muted-text">Simulasikan draf jadwal sebelum dimasukkan ke Google Sheets Kalender HIMAKOM 2027.</p>
+          <p class="muted-text">Simulasikan draf jadwal kamu dulu sebelum dimasukkan ke Google Sheets Kalender HIMAKOM 2027.</p>
           <form id="conflictCheckForm" class="stack-sm">
             <div class="field">
               <label for="draftName">Nama Singkat Kegiatan</label>
@@ -163,9 +197,8 @@
                 <label for="draftStatus">Status Rencana</label>
                 <select id="draftStatus">
                   <option value="Rencana">Rencana</option>
-                  <option value="Berjalan">Berjalan</option>
                   <option value="Ditunda">Ditunda</option>
-                  <option value="Selesai">Selesai</option>
+                  <option value="Batal">Batal</option>
                 </select>
               </div>
             </div>

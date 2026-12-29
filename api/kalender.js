@@ -2,6 +2,7 @@ import { enrichCalendarEvents, getTodayWita, WITA_TIMEZONE } from '../lib/calend
 import { loadStaticData } from '../lib/storage.mjs';
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET') {
     return res.status(405).json({ ok: false, error: 'Metode tidak diizinkan.' });
   }
@@ -37,6 +38,7 @@ export default async function handler(req, res) {
       ok: true,
       timezone: WITA_TIMEZONE,
       today_wita: todayWita,
+      sheet_sync_status: 'public_ok',
       total: events.length,
       aturan_bentrok: raw.aturan_bentrok,
       kategori_warna: raw.kategori_warna,

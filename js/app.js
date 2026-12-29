@@ -66,6 +66,22 @@ function isAlreadyEnrichedCalendar(calData) {
   return Boolean(first && first.warna && typeof first.durasi_hari === 'number' && Array.isArray(first.konflik));
 }
 
+function setNodeInert(node, isInert) {
+  if (!node) return;
+  if ('inert' in node) {
+    node.inert = isInert;
+  } else if (isInert) {
+    node.setAttribute('aria-hidden', 'true');
+  } else {
+    node.removeAttribute('aria-hidden');
+  }
+}
+
+function setNavBackgroundInert(isInert) {
+  setNodeInert(document.getElementById('main'), isInert);
+  setNodeInert(document.querySelector('.site-footer'), isInert);
+}
+
 // ============================================================================
 // NAVIGATION & SCROLLSPY (Exact DOM order)
 // ============================================================================
@@ -74,12 +90,17 @@ function initNavigation() {
   const nav = document.getElementById('siteNav');
   const header = document.getElementById('siteHeader');
   const links = Array.from(nav.querySelectorAll('.nav-link'));
+  const mobileMq = window.matchMedia('(max-width: 960px)');
 
   const setOpen = (open) => {
-    menuBtn.setAttribute('aria-expanded', String(open));
-    menuBtn.setAttribute('aria-label', open ? 'Tutup menu navigasi' : 'Buka menu navigasi');
-    nav.classList.toggle('is-open', open);
+    const next = Boolean(open);
+    menuBtn.setAttribute('aria-expanded', String(next));
+    menuBtn.setAttribute('aria-label', next ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+    nav.classList.toggle('is-open', next);
+    setNavBackgroundInert(next && mobileMq.matches);
   };
+
+  state.closeMobileNav = () => setOpen(false);
 
   menuBtn.addEventListener('click', () => {
     setOpen(menuBtn.getAttribute('aria-expanded') !== 'true');
@@ -96,9 +117,26 @@ function initNavigation() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') {
+    if (menuBtn.getAttribute('aria-expanded') !== 'true') return;
+    if (e.key === 'Escape') {
       setOpen(false);
       menuBtn.focus();
+      return;
+    }
+    if (e.key === 'Tab' && mobileMq.matches) {
+      const focusables = Array.from(
+        header.querySelectorAll('a[href], button:not([disabled])')
+      ).filter((node) => node.offsetParent !== null);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
 
@@ -130,6 +168,18 @@ function initNavigation() {
   }
 }
 
+function setBackgroundInert(isInert) {
+  const targets = [
+    document.querySelector('.status-bar'),
+    document.getElementById('siteHeader'),
+    document.getElementById('main'),
+    document.querySelector('.site-footer')
+  ];
+  for (const node of targets) {
+    setNodeInert(node, isInert);
+  }
+}
+
 // ============================================================================
 // SCOPED DETAIL MODAL (Never crosses between Proker & Kalender!)
 // ============================================================================
@@ -141,11 +191,14 @@ function initModal() {
   const closeModal = () => {
     if (modal.hidden) return;
     modal.hidden = true;
+    setBackgroundInert(false);
     document.body.style.overflow = '';
+    const lastFocus = state.lastFocus;
     state.modalScope = null;
     state.modalItems = [];
     state.modalIndex = -1;
-    state.lastFocus?.focus();
+    state.lastFocus = null;
+    lastFocus?.focus();
   };
 
   modal.querySelectorAll('[data-modal-close]').forEach((node) => {
@@ -192,6 +245,7 @@ function initModal() {
 }
 
 function openScopedModal(scope, items, index) {
+  state.closeMobileNav?.();
   state.lastFocus = document.activeElement;
   state.modalScope = scope;
   state.modalItems = items;
@@ -200,6 +254,7 @@ function openScopedModal(scope, items, index) {
 
   const modal = document.getElementById('detailModal');
   modal.hidden = false;
+  setBackgroundInert(true);
   document.body.style.overflow = 'hidden';
   modal.querySelector('.modal-close')?.focus();
 }
@@ -623,7 +678,9 @@ function initCalendarControls() {
     catSelect.value = 'Rekrutmen';
     renderMonthButtons();
     renderCalendar();
-    document.getElementById('kalender').scrollIntoView();
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    document.getElementById('kalender').scrollIntoView({ behavior });
+    document.getElementById('kalenderTitle')?.focus({ preventScroll: true });
   });
 }
 
@@ -682,14 +739,14 @@ async function initAspirasi() {
 
     let ok = true;
     if (!tujuanEl.value) {
-      tujuanErr.textContent = 'Pilih unit atau departemen tujuan terlebih dahulu.';
+      tujuanErr.textContent = 'Pilih unit atau departemen tujuan dulu ya.';
       tujuanErr.hidden = false;
       tujuanEl.setAttribute('aria-invalid', 'true');
       ok = false;
     }
     const pesan = pesanEl.value.trim();
     if (pesan.length < 10) {
-      pesanErr.textContent = 'Pesan aspirasi minimal 10 karakter agar jelas ditindaklanjuti.';
+      pesanErr.textContent = 'Tulis pesan minimal 10 karakter supaya maksud kamu jelas ya.';
       pesanErr.hidden = false;
       pesanEl.setAttribute('aria-invalid', 'true');
       ok = false;
@@ -715,23 +772,149 @@ async function initAspirasi() {
       });
       const data = await res.json();
       feedback.hidden = false;
+      feedback.replaceChildren();
       if (res.ok && data.ok) {
         feedback.className = 'form-status-box form-status-ok';
-        feedback.textContent = data.message;
+        feedback.appendChild(el('p', '', data.message));
+
+        if (data.ticket_code) {
+          const actions = el('div', 'feedback-ticket-actions');
+          const codeEl = el('code', 'ticket-code-badge', data.ticket_code);
+          const copyBtn = el('button', 'btn btn-quiet btn-sm', 'Salin Kode');
+          copyBtn.type = 'button';
+          copyBtn.id = 'copyTicketBtn';
+
+          const quickBtn = el('button', 'btn btn-quiet btn-sm', 'Cek Status Tiket');
+          quickBtn.type = 'button';
+          quickBtn.id = 'quickCheckTicketBtn';
+
+          const copyStatus = el('span', 'muted-xs', '');
+          copyStatus.id = 'copyTicketStatus';
+          copyStatus.setAttribute('aria-live', 'polite');
+
+          copyBtn.addEventListener('click', async () => {
+            try {
+              if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(data.ticket_code);
+                copyStatus.textContent = 'Kode tiket berhasil disalin.';
+                copyBtn.textContent = 'Tersalin';
+                setTimeout(() => {
+                  if (copyBtn.isConnected) copyBtn.textContent = 'Salin Kode';
+                }, 1800);
+              } else {
+                copyStatus.textContent = `Salin manual kode ${data.ticket_code} ya.`;
+              }
+            } catch {
+              copyStatus.textContent = `Salin manual kode ${data.ticket_code} ya.`;
+            }
+          });
+
+          quickBtn.addEventListener('click', async () => {
+            const ticketInput = document.getElementById('ticketCodeInput');
+            const ticketForm = document.getElementById('ticketCheckForm');
+            if (ticketInput) {
+              ticketInput.value = data.ticket_code;
+            }
+            const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+            ticketForm?.scrollIntoView({ behavior, block: 'center' });
+            await runTicketCheck(data.ticket_code);
+          });
+
+          actions.append(codeEl, copyBtn, quickBtn);
+          feedback.append(actions, copyStatus);
+        }
+
         form.reset();
         counterEl.textContent = '0 / 1000';
       } else {
         feedback.className = 'form-status-box form-status-err';
-        feedback.textContent = data.error || 'Pengiriman belum berhasil. Coba kirim lewat email lokaeksplora@gmail.com.';
+        feedback.textContent = data.error || 'Pengiriman belum berhasil. Kamu bisa coba kirim lewat email lokaeksplora@gmail.com ya.';
       }
     } catch {
       feedback.hidden = false;
       feedback.className = 'form-status-box form-status-err';
-      feedback.textContent = 'Server aspirasi belum terhubung. Silakan kirim langsung ke lokaeksplora@gmail.com atau @lokaeksplora.';
+      feedback.textContent = 'Server aspirasi lagi belum terhubung. Kamu bisa kirim langsung ke lokaeksplora@gmail.com atau @lokaeksplora.';
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = 'Kirim Aspirasi';
     }
+  });
+}
+
+async function runTicketCheck(rawTicket) {
+  const input = document.getElementById('ticketCodeInput');
+  const btn = document.getElementById('ticketCheckBtn');
+  const result = document.getElementById('ticketCheckResult');
+  if (!input || !btn || !result) return;
+
+  const ticket = String(rawTicket || '').trim().toUpperCase();
+  input.value = ticket;
+  result.hidden = true;
+
+  if (!ticket) {
+    input.setAttribute('aria-invalid', 'true');
+    result.hidden = false;
+    result.className = 'form-status-box form-status-err';
+    result.textContent = 'Masukkan kode tiket aspirasi dulu ya (contoh: ASP-27-1A2B3C).';
+    input.focus();
+    return;
+  }
+
+  if (!/^ASP-27-[0-9A-F]{6}$/.test(ticket)) {
+    input.setAttribute('aria-invalid', 'true');
+    result.hidden = false;
+    result.className = 'form-status-box form-status-err';
+    result.textContent = 'Format kode tiket belum sesuai. Contoh yang benar: ASP-27-1A2B3C.';
+    input.focus();
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Memeriksa...';
+
+  try {
+    const res = await fetch(`/api/aspirasi?ticket=${encodeURIComponent(ticket)}`);
+    const data = await res.json().catch(() => ({ ok: false, error: 'Respons server belum valid.' }));
+    result.hidden = false;
+
+    if (res.ok && data.ok) {
+      const updatedLabel = data.updated_at
+        ? `${new Date(data.updated_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA`
+        : 'Baru saja';
+      result.className = 'form-status-box form-status-ok';
+      result.textContent = `Tiket ${data.ticket_code} (Tujuan ${data.target_unit}): status saat ini "${data.status}". Diperbarui ${updatedLabel}.`;
+    } else {
+      result.className = 'form-status-box form-status-err';
+      if (res.status === 503) {
+        result.textContent = data.error || 'Layanan cek tiket lagi menunggu database aktif. Kalau butuh kabar cepat, DM @lokaeksplora ya.';
+      } else if (res.status === 404) {
+        result.textContent = data.error || 'Kode tiket tidak ditemukan di penyimpanan aktif. Cek lagi huruf dan angkanya ya.';
+      } else {
+        result.textContent = data.error || 'Belum bisa memeriksa status tiket saat ini.';
+      }
+    }
+  } catch {
+    result.hidden = false;
+    result.className = 'form-status-box form-status-err';
+    result.textContent = 'Gagal terhubung ke server cek tiket. Coba sebentar lagi atau hubungi @lokaeksplora.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Cek Status';
+  }
+}
+
+function initTicketCheck() {
+  const form = document.getElementById('ticketCheckForm');
+  const input = document.getElementById('ticketCodeInput');
+  if (!form || !input) return;
+
+  input.addEventListener('input', () => {
+    input.removeAttribute('aria-invalid');
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await runTicketCheck(input.value);
   });
 }
 
@@ -767,6 +950,70 @@ function showDataLoadError() {
   }
 }
 
+function hydrateProfil(profil) {
+  if (!profil) return;
+
+  const statusText = document.getElementById('statusBannerText');
+  if (statusText && (profil.banner_status_ringkas || profil.banner_status)) {
+    statusText.textContent = profil.banner_status_ringkas || profil.banner_status;
+  }
+
+  const visiEl = document.getElementById('visiText');
+  if (visiEl && profil.visi) {
+    visiEl.textContent = profil.visi;
+  }
+
+  const misiList = document.getElementById('misiList');
+  if (misiList && Array.isArray(profil.misi) && profil.misi.length) {
+    misiList.replaceChildren();
+    profil.misi.forEach((teks, idx) => {
+      const li = document.createElement('li');
+      const num = el('span', 'misi-num', String(idx + 1).padStart(2, '0'));
+      const body = el('span', '', teks);
+      li.append(num, body);
+      misiList.appendChild(li);
+    });
+  }
+
+  const landasanRows = document.getElementById('landasanRows');
+  if (landasanRows && Array.isArray(profil.landasan_gerak) && profil.landasan_gerak.length) {
+    landasanRows.replaceChildren();
+    for (const item of profil.landasan_gerak) {
+      const row = el('div', 'landasan-row');
+      const head = el('div', 'landasan-row-head');
+      head.append(
+        el('strong', '', item.istilah),
+        el('span', 'landasan-tag', item.padanan)
+      );
+      row.append(head, el('p', 'muted-text', item.makna));
+      landasanRows.appendChild(row);
+    }
+  }
+
+  const oprecEl = document.getElementById('oprecLinkStatus');
+  if (oprecEl && profil.kontak_resmi) {
+    const rawUrl = profil.kontak_resmi.tautan_oprec;
+    let safeHttpsUrl = null;
+    if (typeof rawUrl === 'string' && rawUrl.trim()) {
+      try {
+        const parsed = new URL(rawUrl.trim());
+        if (parsed.protocol === 'https:') safeHttpsUrl = parsed.href;
+      } catch {}
+    }
+
+    oprecEl.replaceChildren();
+    if (safeHttpsUrl) {
+      const link = el('a', '', 'Buka formulir pendaftaran resmi OPREC 2027 (buka di tab baru)');
+      link.href = safeHttpsUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      oprecEl.appendChild(link);
+    } else if (profil.kontak_resmi.catatan_oprec) {
+      oprecEl.textContent = profil.kontak_resmi.catatan_oprec;
+    }
+  }
+}
+
 async function loadPublicData() {
   const banner = document.getElementById('dataErrorBanner');
   if (banner) banner.hidden = true;
@@ -789,6 +1036,8 @@ async function loadPublicData() {
   state.eventsEnriched = isAlreadyEnrichedCalendar(kalenderRaw)
     ? kalenderRaw.events
     : enrichCalendarEvents(kalenderRaw, todayWita);
+
+  hydrateProfil(profil);
 
   // Sync dynamic counts directly from verified data
   document.getElementById('factDeptCount').textContent = String(organisasi.departemen.length);
@@ -838,6 +1087,7 @@ async function boot() {
     initOrgFilters();
     initProkerControls();
     initCalendarControls();
+    initTicketCheck();
     document.getElementById('dataRetryBtn')?.addEventListener('click', () => {
       loadPublicData().catch((err) => {
         console.error('[LokaEksplora] gagal memuat ulang:', err);

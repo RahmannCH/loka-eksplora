@@ -6,4 +6,6 @@ playwright-report/
 .env.local
 data/.local-aspirasi-store.json
 data/.local-audit-store.json
+data/.local-revoked-tokens.json
+data/.local-*.json
 *.log

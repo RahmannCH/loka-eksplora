@@ -1,5 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluateConflicts, filterPublicEvents, isValidIsoDate } from '../lib/calendar-logic.mjs';
@@ -20,8 +21,8 @@ const RE_GBHO_TAHAP6 = new RegExp('(?:gb' + 'ho\\s*tahap\\s*6|tahap\\s*6[^\\n]{0
 
 const V1_EM_DASH_BACKTICK_EXEMPT = new Set(['docs/DESIGN_v1_2026-12-30.md']);
 
-const SCAN_DIRS = ['api', 'lib', 'scripts', 'css', 'js', 'admin', 'supabase', 'docs', 'data'];
-const SCAN_ROOT_FILES = ['index.html', '404.html', 'README.md', 'manifest.json', 'vercel.json'];
+const SCAN_DIRS = ['api', 'lib', 'scripts', 'tests', 'css', 'js', 'admin', 'supabase', 'docs', 'data'];
+const SCAN_ROOT_FILES = ['index.html', '404.html', 'README.md', 'manifest.json', 'vercel.json', 'playwright.config.mjs'];
 const TEXT_EXTS = new Set(['.html', '.css', '.js', '.mjs', '.json', '.sql', '.md', '.txt']);
 
 function hexToRgb(hex) {
@@ -190,13 +191,75 @@ for (const [groupName, palette] of [
   }
 }
 
-// Dynamic scan across all source, data, config, SQL, and documentation files
+// Dynamic scan across all source, data, config, SQL, tests, scripts, and documentation files
 const filesToScan = [...SCAN_ROOT_FILES];
 for (const dir of SCAN_DIRS) {
   await collectFiles(dir, filesToScan);
 }
 for (const file of filesToScan) {
   await scanTextFile(file);
+}
+
+// Verify monogram SVG & logo assets exist with valid #021446 / #134192 geometry
+const monoSvgPath = path.join(ROOT, 'assets/logo-loka-mono-navy.svg');
+if (!existsSync(monoSvgPath)) {
+  errors.push('[ASSET-SVG] Berkas assets/logo-loka-mono-navy.svg tidak ditemukan.');
+} else {
+  const svgText = await readFile(monoSvgPath, 'utf-8');
+  const hasSvgTag = /<svg\b[^>]*viewBox="[^"]+"[^>]*>/i.test(svgText) && /<\/svg>/i.test(svgText);
+  const hasNavy = /#021446/i.test(svgText);
+  const hasRoyalBlue = /#134192/i.test(svgText);
+  const hasGeometry = /<(polygon|rect|circle|path)\b/i.test(svgText);
+  if (!hasSvgTag || !hasNavy || !hasRoyalBlue || !hasGeometry) {
+    errors.push('[ASSET-SVG] assets/logo-loka-mono-navy.svg harus memiliki tag <svg viewBox>, warna #021446 & #134192, serta geometri vektor yang valid.');
+  }
+}
+for (const assetRel of ['assets/logo-loka-mark.webp', 'assets/logo-loka-badge.webp']) {
+  const assetAbs = path.join(ROOT, assetRel);
+  if (!existsSync(assetAbs)) {
+    errors.push(`[ASSET] Berkas ${assetRel} tidak ditemukan.`);
+  } else {
+    const info = await stat(assetAbs);
+    if (info.size <= 0) {
+      errors.push(`[ASSET] Berkas ${assetRel} kosong.`);
+    }
+  }
+}
+
+// If schema_v3_*.sql is present, verify v3 SQL parity definitions
+const v3SqlFiles = filesToScan.filter((f) => /^supabase\/schema_v3_.*\.sql$/i.test(f));
+for (const sqlRel of v3SqlFiles) {
+  const sqlTxt = await readFile(path.join(ROOT, sqlRel), 'utf-8');
+  for (const requiredSymbol of [
+    'data_sync_sources',
+    'admin_revoked_tokens',
+    'get_aspiration_status',
+    'check_calendar_conflict',
+    '<= 500'
+  ]) {
+    if (!sqlTxt.includes(requiredSymbol)) {
+      errors.push(`[SQL-V3] ${sqlRel} belum memuat definisi wajib v3: ${requiredSymbol}`);
+    }
+  }
+}
+
+// Verify no .local-*-store.json or .local-revoked-tokens.json files are tracked in git
+if (existsSync(path.join(ROOT, '.git'))) {
+  try {
+    const trackedData = execFileSync('git', ['ls-files', 'data/'], {
+      cwd: ROOT,
+      encoding: 'utf-8'
+    });
+    for (const rawLine of trackedData.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      if (/\.local-(?:.*-store|revoked-tokens)\.json$/i.test(line) || /\/\.local-.*\.json$/i.test(line)) {
+        errors.push(`[GIT-LEAK] Store lokal tidak boleh ter-track git: ${line}`);
+      }
+    }
+  } catch (err) {
+    errors.push(`[GIT-CHECK] Gagal memeriksa git ls-files data/: ${err.message}`);
+  }
 }
 
 if (errors.length > 0) {

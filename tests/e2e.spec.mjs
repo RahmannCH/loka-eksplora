@@ -400,9 +400,18 @@ test('Full-stack end-to-end: kirim Aspirasi -> Admin superadmin_bph -> internal_
   const noteText = `Ditindaklanjuti PADI ${Date.now()}`;
   await firstItem.locator('.inbox-note-input').fill(noteText);
   await firstItem.locator('select').selectOption('diproses');
-  await firstItem.getByRole('button', { name: 'Simpan Perubahan' }).click();
-  await expect(page.locator('#adminAspirasiList')).toContainText(`Catatan internal: ${noteText}`);
+  const [patchRes] = await Promise.all([
+    page.waitForResponse((res) => res.url().includes('/api/admin?resource=aspirasi') && res.request().method() === 'PATCH'),
+    firstItem.getByRole('button', { name: 'Simpan Perubahan' }).click()
+  ]);
+  expect(patchRes.status()).toBe(200);
+  await expect(firstItem.locator('.inbox-note-input')).toHaveValue(noteText);
+  await expect(firstItem.locator('.inbox-existing-note')).toHaveCount(0);
   await expect(page.locator('#adminAuditList')).toContainText('update_aspirasi');
+
+  // Refresh dashboard and confirm internal_note persists in .inbox-note-input
+  await page.locator('#adminRefreshBtn').click();
+  await expect(page.locator('#adminAspirasiList .inbox-item').first().locator('.inbox-note-input')).toHaveValue(noteText);
 
   // Conflict Checker: 2027-04-24 Utama Pasti => DITOLAK
   await page.locator('#draftStart').fill('2027-04-24');
@@ -462,7 +471,36 @@ test('Full-stack end-to-end: kirim Aspirasi -> Admin superadmin_bph -> internal_
   await expect(page.locator('#adminSyncPreviewResult')).not.toContainText('undefined');
   await expect(page.locator('#adminSyncPreviewResult')).toContainText('Zona waktu Asia/Makassar (WITA): LULUS');
 
+  // Restore Conflict Checker to clean Wednesday HIMAKOM Day check before capturing admin-desktop.png
+  await page.evaluate(() => {
+    document.getElementById('draftStart').type = 'date';
+    document.getElementById('draftEnd').type = 'date';
+  });
+  await page.locator('#draftStart').fill('2027-05-12');
+  await page.locator('#draftEnd').fill('2027-05-12');
+  await page.locator('#draftKind').selectOption('Kegiatan Utama');
+  await page.locator('#draftCertainty').selectOption('Pasti');
+  await page.locator('#draftGroupOpsi').fill('');
+  await page.getByRole('button', { name: 'Cek Aturan Bentrok' }).click();
+  await expect(page.locator('#conflictCheckResult')).toContainText('CATATAN');
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.screenshot({ path: path.join(SHOT_DIR, 'admin-desktop.png'), fullPage: true });
+
+  // Logout & login as read-only kadep PADI -> verify .inbox-existing-note renders without editable .inbox-note-input
+  await page.locator('#adminLogoutBtn').click();
+  await expect(page.locator('#adminLoginSection')).toBeVisible();
+  await page.locator('#adminRole').selectOption('kadep');
+  await expect(page.locator('#adminUnitWrap')).toBeVisible();
+  await page.locator('#adminUnit').selectOption('PADI');
+  await page.locator('#adminPassphrase').fill('loka-dev-2027');
+  await page.locator('#adminLoginSubmit').click();
+
+  await expect(page.locator('#adminAppSection')).toBeVisible();
+  await expect(page.locator('#adminAspirasiList')).toContainText(uniqueMsg);
+  await expect(page.locator('#adminAspirasiList .inbox-existing-note').first()).toContainText(`Catatan internal: ${noteText}`);
+  await expect(page.locator('#adminAspirasiList .inbox-note-input')).toHaveCount(0);
 
   // Logout & login as staff -> verify restricted RBAC view ("Terbatas", no "null baru", no crash)
   await page.locator('#adminLogoutBtn').click();
@@ -529,4 +567,565 @@ test('halaman 404 tampil rapi dengan logo-loka-mono-navy.svg dan konten inti tet
   expect(res404.status()).toBe(404);
   await expect(noJsPage.locator('h1')).toContainText('tidak tersedia');
   await ctx.close();
+});
+
+async function assertHeadingHierarchy(page, routeLabel) {
+  const headings = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6'))
+      .filter((el) => {
+        if (el.closest('[hidden]')) return false;
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      })
+      .map((el) => ({
+        level: Number(el.tagName.slice(1)),
+        text: (el.textContent || '').trim().slice(0, 48)
+      }))
+  );
+  expect(headings.length, `Harus ada minimal 1 heading terlihat di ${routeLabel}`).toBeGreaterThan(0);
+  expect(headings[0].level, `Heading pertama di ${routeLabel} wajib H1`).toBe(1);
+  for (let i = 1; i < headings.length; i++) {
+    const prev = headings[i - 1].level;
+    const curr = headings[i].level;
+    expect(
+      curr <= prev + 1,
+      `Heading lompat level di ${routeLabel}: H${prev} ("${headings[i - 1].text}") -> H${curr} ("${headings[i].text}")`
+    ).toBe(true);
+  }
+}
+
+async function assertMinInputFontSize(page, routeLabel) {
+  const smallInputs = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('input, select, textarea'))
+      .filter((el) => {
+        if (el.type === 'hidden' || el.closest('[hidden]')) return false;
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+      })
+      .map((el) => ({
+        id: el.id || el.name || el.tagName,
+        fontSize: parseFloat(getComputedStyle(el).fontSize)
+      }))
+      .filter((item) => item.fontSize < 15.9)
+  );
+  expect(
+    smallInputs,
+    `Input/select/textarea < 16px berisiko auto-zoom iOS di ${routeLabel}: ${JSON.stringify(smallInputs)}`
+  ).toEqual([]);
+}
+
+test('Kontrak API v3: /api/health, /api/organisasi, /api/proker, /api/kalender, 405, 400 JSON, 413 >64KB, dan 403 same-origin', async ({ request }) => {
+  // GET /api/health
+  const healthRes = await request.get('/api/health');
+  expect(healthRes.status()).toBe(200);
+  expect(healthRes.headers()['x-content-type-options']).toBe('nosniff');
+  expect(healthRes.headers()['x-frame-options']).toBe('DENY');
+  const healthJson = await healthRes.json();
+  expect(healthJson.ok).toBe(true);
+  expect(healthJson.version).toBe('v3');
+  expect(healthJson.timezone).toBe('Asia/Makassar');
+  expect(healthJson.sheets_status && typeof healthJson.sheets_status).toBe('object');
+
+  // GET /api/organisasi
+  const orgRes = await request.get('/api/organisasi');
+  expect(orgRes.status()).toBe(200);
+  const orgJson = await orgRes.json();
+  expect(orgJson.ok).toBe(true);
+  expect(orgJson.mode_publik).toBe('jabatan_saja');
+  expect(Array.isArray(orgJson.departemen) && orgJson.departemen.length).toBe(7);
+
+  // GET /api/proker?unit=PSDM&status=...
+  const psdmRes = await request.get('/api/proker?unit=PSDM');
+  expect(psdmRes.status()).toBe(200);
+  const psdmJson = await psdmRes.json();
+  expect(psdmJson.ok).toBe(true);
+  expect(psdmJson.programs.length).toBe(7);
+  expect(psdmJson.programs.every((p) => p.unit === 'PSDM')).toBe(true);
+
+  const sampleStatus = psdmJson.programs[0]?.status_jadwal;
+  if (sampleStatus) {
+    const statusRes = await request.get(`/api/proker?unit=PSDM&status=${encodeURIComponent(sampleStatus)}`);
+    expect(statusRes.status()).toBe(200);
+    const statusJson = await statusRes.json();
+    expect(statusJson.ok).toBe(true);
+    expect(statusJson.programs.length).toBeGreaterThan(0);
+    expect(statusJson.programs.every((p) => p.unit === 'PSDM' && p.status_jadwal === sampleStatus)).toBe(true);
+  }
+
+  // GET /api/kalender?bulan=2
+  const calFebRes = await request.get('/api/kalender?bulan=2');
+  expect(calFebRes.status()).toBe(200);
+  const calFebJson = await calFebRes.json();
+  expect(calFebJson.ok).toBe(true);
+  expect(calFebJson.timezone).toBe('Asia/Makassar');
+  expect(calFebJson.events.length).toBeGreaterThan(0);
+  expect(calFebJson.events.every((ev) => ev.bulan_mulai <= 2 && ev.bulan_selesai >= 2)).toBe(true);
+
+  // 405 Method Not Allowed
+  expect((await request.post('/api/health')).status()).toBe(405);
+  expect((await request.post('/api/organisasi')).status()).toBe(405);
+  expect((await request.post('/api/proker')).status()).toBe(405);
+  expect((await request.delete('/api/kalender')).status()).toBe(405);
+  expect((await request.delete('/api/aspirasi')).status()).toBe(405);
+
+  // 400 malformed JSON & 413 payload > 64KB
+  const badJsonRes = await request.post('/api/aspirasi', {
+    headers: { 'Content-Type': 'application/json' },
+    data: '{malformed-json'
+  });
+  expect(badJsonRes.status()).toBe(400);
+
+  const oversizedRes = await request.post('/api/aspirasi', {
+    headers: { 'Content-Type': 'application/json' },
+    data: JSON.stringify({ tujuan: 'PADI', pesan: 'A'.repeat(70_000) })
+  });
+  expect(oversizedRes.status()).toBe(413);
+
+  // 403 cross-origin & Origin: null on POST
+  const evilOriginRes = await request.post('/api/aspirasi', {
+    headers: { Origin: 'https://evil.example' },
+    data: { tujuan: 'PADI', pesan: 'Uji cross origin ditolak 403.' }
+  });
+  expect(evilOriginRes.status()).toBe(403);
+
+  const nullOriginRes = await request.post('/api/admin?action=login', {
+    headers: { Origin: 'null' },
+    data: { name: 'Tester', role: 'staff', passphrase: 'loka-dev-2027' }
+  });
+  expect(nullOriginRes.status()).toBe(403);
+});
+
+test('Pelacakan tiket publik /api/aspirasi?ticket= (zero PII, 400/404) & alur UI #ticketCheckForm', async ({ page, request }) => {
+  const secretName = `Pelapor Rahasia ${Date.now()}`;
+  const secretMsg = `Aspirasi uji tiket rahasia ${Date.now()} mohon tidak bocor di endpoint publik.`;
+  const createRes = await request.post('/api/aspirasi', {
+    data: { nama: secretName, tujuan: 'KOMINFO', pesan: secretMsg }
+  });
+  expect(createRes.status()).toBe(201);
+  const created = await createRes.json();
+  expect(created.ticket_code).toMatch(/^ASP-27-[0-9A-F]{6}$/);
+
+  // Public ticket lookup returns status & unit only (zero PII / message / internal_note)
+  const lookupRes = await request.get(`/api/aspirasi?ticket=${created.ticket_code}`);
+  expect(lookupRes.status()).toBe(200);
+  expect(lookupRes.headers()['cache-control']).toContain('no-store');
+  const lookupJson = await lookupRes.json();
+  expect(lookupJson.ok).toBe(true);
+  expect(lookupJson.ticket_code).toBe(created.ticket_code);
+  expect(lookupJson.target_unit).toBe('KOMINFO');
+  expect(lookupJson.status).toBe('masuk');
+  expect(typeof lookupJson.updated_at).toBe('string');
+  expect(lookupJson.sender_name).toBeUndefined();
+  expect(lookupJson.message).toBeUndefined();
+  expect(lookupJson.internal_note).toBeUndefined();
+
+  expect((await request.get('/api/aspirasi?ticket=INVALID-123')).status()).toBe(400);
+  expect((await request.get('/api/aspirasi?ticket=ASP-27-000000')).status()).toBe(404);
+
+  // UI #ticketCheckForm flow on /
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#kontak', { waitUntil: 'networkidle' });
+  await expect(page.locator('#ticketCheckForm')).toBeVisible();
+  await page.locator('#ticketCodeInput').fill(created.ticket_code);
+  await page.locator('#ticketCheckBtn').click();
+
+  await expect(page.locator('#ticketCheckResult')).toBeVisible();
+  await expect(page.locator('#ticketCheckResult')).toContainText(created.ticket_code);
+  await expect(page.locator('#ticketCheckResult')).toContainText('KOMINFO');
+  await expect(page.locator('#ticketCheckResult')).toContainText('masuk');
+  await expect(page.locator('#ticketCheckResult')).not.toContainText(secretName);
+  await expect(page.locator('#ticketCheckResult')).not.toContainText(secretMsg);
+  expect(errors).toEqual([]);
+});
+
+test('Admin API v3: logout revokasi jti -> 401, resource=session/kalender/audit, kadep 403 PATCH, dan validasi kalender-check 2027/status', async ({ request }) => {
+  // Unauthenticated access rejected
+  expect((await request.get('/api/admin?resource=overview')).status()).toBe(401);
+  expect((await request.get('/api/admin?resource=session')).status()).toBe(401);
+
+  const loginRes = await request.post('/api/admin?action=login', {
+    data: { name: 'Ketua Uji v3', role: 'superadmin_bph', passphrase: 'loka-dev-2027' }
+  });
+  expect(loginRes.status()).toBe(200);
+  expect(loginRes.headers()['cache-control']).toContain('no-store');
+  const { token } = await loginRes.json();
+  const authHeaders = { Authorization: `Bearer ${token}` };
+
+  // Session check
+  const sessionRes = await request.get('/api/admin?resource=session', { headers: authHeaders });
+  expect(sessionRes.status()).toBe(200);
+  const sessionJson = await sessionRes.json();
+  expect(sessionJson.ok).toBe(true);
+  expect(sessionJson.user?.role).toBe('superadmin_bph');
+
+  // Internal calendar resource
+  const adminCalRes = await request.get('/api/admin?resource=kalender', { headers: authHeaders });
+  expect(adminCalRes.status()).toBe(200);
+  const adminCalJson = await adminCalRes.json();
+  expect(adminCalJson.ok).toBe(true);
+  expect(adminCalJson.total).toBeGreaterThanOrEqual(13);
+
+  // Audit resource with valid & invalid limit
+  const auditRes = await request.get('/api/admin?resource=audit&limit=10', { headers: authHeaders });
+  expect(auditRes.status()).toBe(200);
+  const auditJson = await auditRes.json();
+  expect(auditJson.ok).toBe(true);
+  expect(Array.isArray(auditJson.audit_logs)).toBe(true);
+  expect(auditJson.audit_logs.length).toBeLessThanOrEqual(10);
+
+  expect((await request.get('/api/admin?resource=audit&limit=999', { headers: authHeaders })).status()).toBe(400);
+
+  // kalender-check rejects out-of-2027 date and invalid status outside Rencana|Ditunda|Batal
+  const badYearRes = await request.post('/api/admin?resource=kalender-check', {
+    headers: authHeaders,
+    data: {
+      nama_tampil: 'Agenda 2026',
+      tanggal_mulai: '2026-12-31',
+      tanggal_selesai: '2026-12-31',
+      jenis_kegiatan: 'Kegiatan Utama',
+      kepastian_tanggal: 'Pasti',
+      status: 'Rencana'
+    }
+  });
+  expect(badYearRes.status()).toBe(400);
+
+  const badStatusRes = await request.post('/api/admin?resource=kalender-check', {
+    headers: authHeaders,
+    data: {
+      nama_tampil: 'Status Invalid',
+      tanggal_mulai: '2027-05-10',
+      tanggal_selesai: '2027-05-10',
+      jenis_kegiatan: 'Kegiatan Utama',
+      kepastian_tanggal: 'Pasti',
+      status: 'Berjalan'
+    }
+  });
+  expect(badStatusRes.status()).toBe(400);
+
+  const batalCheckRes = await request.post('/api/admin?resource=kalender-check', {
+    headers: authHeaders,
+    data: {
+      nama_tampil: 'Agenda Batal',
+      tanggal_mulai: '2027-04-24',
+      tanggal_selesai: '2027-04-24',
+      jenis_kegiatan: 'Kegiatan Utama',
+      kepastian_tanggal: 'Pasti',
+      status: 'Batal'
+    }
+  });
+  expect(batalCheckRes.status()).toBe(200);
+  expect((await batalCheckRes.json()).can_schedule).toBe(true);
+
+  // Logout revokes jti -> old Bearer token immediately returns 401
+  const logoutRes = await request.post('/api/admin?action=logout', {
+    headers: authHeaders,
+    data: {}
+  });
+  expect(logoutRes.status()).toBe(200);
+
+  expect((await request.get('/api/admin?resource=session', { headers: authHeaders })).status()).toBe(401);
+  expect((await request.get('/api/admin?resource=overview', { headers: authHeaders })).status()).toBe(401);
+
+  // kadep role cannot PATCH aspirasi -> 403
+  const kadepLogin = await request.post('/api/admin?action=login', {
+    data: { name: 'Kadep HR', role: 'kadep', unit_code: 'HR', passphrase: 'loka-dev-2027' }
+  });
+  expect(kadepLogin.status()).toBe(200);
+  const kadepAuth = await kadepLogin.json();
+  const patchForbidden = await request.patch('/api/admin?resource=aspirasi', {
+    headers: { Authorization: `Bearer ${kadepAuth.token}` },
+    data: { id: '00000000-0000-4000-8000-000000000000', status: 'diproses' }
+  });
+  expect(patchForbidden.status()).toBe(403);
+});
+
+test('Aksesibilitas, SEO, Monogram L-E terang/gelap, modal inert + focus restore, dan Mobile-Native /admin (320px/390px, >=16px inputs)', async ({ page, request }) => {
+  const errors = await attachErrorCollectors(page);
+
+  // 1. Public page /: SEO metadata, heading hierarchy, >=16px inputs on 390px, modal inert & focus restoration
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  await assertHeadingHierarchy(page, '/');
+  await assertMinInputFontSize(page, '/ (390px)');
+
+  const seo = await page.evaluate(() => ({
+    title: document.title.trim(),
+    description: document.querySelector('meta[name="description"]')?.getAttribute('content') || '',
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+    ogLocale: document.querySelector('meta[property="og:locale"]')?.getAttribute('content') || '',
+    ogSiteName: document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') || '',
+    manifestHref: document.querySelector('link[rel="manifest"]')?.getAttribute('href') || '',
+    iconHrefs: Array.from(document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')).map((l) =>
+      l.getAttribute('href')
+    )
+  }));
+  expect(seo.title).toContain('Kabinet Loka Eksplora');
+  expect(seo.description.length).toBeGreaterThan(30);
+  expect(seo.robots).toBe('noindex, nofollow');
+  expect(seo.ogLocale).toBe('id_ID');
+  expect(seo.ogSiteName.length).toBeGreaterThan(5);
+  expect(seo.manifestHref).toBe('/manifest.json');
+  expect((await request.get('/manifest.json')).status()).toBe(200);
+  for (const iconHref of seo.iconHrefs) {
+    expect((await request.get(iconHref)).status()).toBe(200);
+  }
+
+  // Modal opens with inert on background landmarks, closes synchronously on Escape, and restores focus
+  const triggerBtn = page.locator('#prokerList .proker-row').first();
+  await triggerBtn.focus();
+  await triggerBtn.click();
+  await expect(page.locator('#detailModal')).toBeVisible();
+
+  const inertWhenOpen = await page.evaluate(() => ({
+    header: document.getElementById('siteHeader')?.hasAttribute('inert') || false,
+    main: document.getElementById('main')?.hasAttribute('inert') || false,
+    footer: document.querySelector('.site-footer')?.hasAttribute('inert') || false
+  }));
+  expect(inertWhenOpen).toEqual({ header: true, main: true, footer: true });
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailModal')).toBeHidden();
+
+  const afterClose = await page.evaluate(() => ({
+    header: document.getElementById('siteHeader')?.hasAttribute('inert') || false,
+    main: document.getElementById('main')?.hasAttribute('inert') || false,
+    footer: document.querySelector('.site-footer')?.hasAttribute('inert') || false,
+    restoredToProkerRow: document.activeElement?.classList?.contains('proker-row') || false
+  }));
+  expect(afterClose).toEqual({ header: false, main: false, footer: false, restoredToProkerRow: true });
+
+  // 2. /404 heading hierarchy
+  await page.goto('/halaman-tidak-ada-2027', { waitUntil: 'networkidle' });
+  await assertHeadingHierarchy(page, '/404');
+
+  // 3. /admin at 320px and 390px: monogram on light bg, heading hierarchy, zero overflow, >=16px inputs, #draftStatus enum
+  for (const vp of [
+    { name: 'admin-320', width: 320, height: 640 },
+    { name: 'admin-390', width: 390, height: 844 }
+  ]) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto('/admin', { waitUntil: 'networkidle' });
+    await expect(page.locator('#adminLoginSection')).toBeVisible();
+    await assertHeadingHierarchy(page, `/admin login (${vp.name})`);
+    await assertMinInputFontSize(page, `/admin login (${vp.name})`);
+
+    const loginLogo = await page.locator('.admin-login-logo').evaluate((img) => ({
+      src: img?.getAttribute('src') || '',
+      ok: Boolean(img && img.complete && img.naturalWidth > 0)
+    }));
+    expect(loginLogo.src).toContain('logo-loka-mono-navy.svg');
+    expect(loginLogo.ok).toBe(true);
+
+    const loginOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(loginOverflow, `Overflow horizontal di /admin login ${vp.name}`).toBeLessThanOrEqual(0);
+
+    if (vp.width === 390) {
+      await page.screenshot({ path: path.join(SHOT_DIR, 'admin-login-mobile-390.png'), fullPage: true });
+    }
+  }
+
+  // Login to /admin on mobile 390px and verify authenticated workspace overflow, inputs, heading hierarchy & #draftStatus options
+  await page.locator('#adminPassphrase').fill('loka-dev-2027');
+  await page.locator('#adminLoginSubmit').click();
+  await expect(page.locator('#adminAppSection')).toBeVisible();
+
+  await assertHeadingHierarchy(page, '/admin app (390px)');
+  await assertMinInputFontSize(page, '/admin app (390px)');
+
+  const draftStatusValues = await page.locator('#draftStatus option').evaluateAll((opts) => opts.map((o) => o.value));
+  expect(draftStatusValues).toEqual(['Rencana', 'Ditunda', 'Batal']);
+
+  const appOverflow390 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(appOverflow390, 'Overflow horizontal di /admin app 390px').toBeLessThanOrEqual(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.screenshot({ path: path.join(SHOT_DIR, 'admin-mobile-390.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  const appOverflow320 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(appOverflow320, 'Overflow horizontal di /admin app 320px').toBeLessThanOrEqual(0);
+
+  // Logout cleanly via UI button and confirm session invalidated
+  await page.locator('#adminLogoutBtn').click();
+  await expect(page.locator('#adminLoginSection')).toBeVisible();
+
+  const cspViolations = await page.evaluate(() => window.__cspViolations || []);
+  expect(cspViolations).toEqual([]);
+  // Ignore only expected 404 console log from /halaman-tidak-ada-2027
+  const non404Errors = errors.filter((e) => !e.includes('status of 404'));
+  expect(non404Errors).toEqual([]);
+});
+
+test('Regresi Cycle 2 API: prototype role keys -> 400, kalender-check invalid jenis/kepastian -> 400, dan Rabu 2027-05-12 -> CATATAN HIMAKOM Day', async ({ request }) => {
+  for (const protoRole of ['toString', 'constructor']) {
+    const res = await request.post('/api/admin?action=login', {
+      data: { name: 'Tester', role: protoRole, passphrase: 'loka-dev-2027' }
+    });
+    expect(res.status()).toBe(400);
+  }
+  const protoJsonRes = await request.post('/api/admin?action=login', {
+    headers: { 'Content-Type': 'application/json' },
+    data: '{"name":"Tester","role":"__proto__","passphrase":"loka-dev-2027"}'
+  });
+  expect(protoJsonRes.status()).toBe(400);
+
+  const loginRes = await request.post('/api/admin?action=login', {
+    data: { name: 'Ketua Cycle 2', role: 'superadmin_bph', passphrase: 'loka-dev-2027' }
+  });
+  expect(loginRes.status()).toBe(200);
+  const { token } = await loginRes.json();
+  const headers = { Authorization: `Bearer ${token}` };
+
+  const badKindRes = await request.post('/api/admin?resource=kalender-check', {
+    headers,
+    data: {
+      nama_tampil: 'Jenis Invalid',
+      tanggal_mulai: '2027-05-11',
+      tanggal_selesai: '2027-05-11',
+      jenis_kegiatan: 'Rutin',
+      kepastian_tanggal: 'Pasti',
+      status: 'Rencana'
+    }
+  });
+  expect(badKindRes.status()).toBe(400);
+
+  const badCertaintyRes = await request.post('/api/admin?resource=kalender-check', {
+    headers,
+    data: {
+      nama_tampil: 'Kepastian Invalid',
+      tanggal_mulai: '2027-05-11',
+      tanggal_selesai: '2027-05-11',
+      jenis_kegiatan: 'Kegiatan Utama',
+      kepastian_tanggal: 'Tentatif',
+      status: 'Rencana'
+    }
+  });
+  expect(badCertaintyRes.status()).toBe(400);
+
+  const wedRes = await request.post('/api/admin?resource=kalender-check', {
+    headers,
+    data: {
+      nama_tampil: 'Seminar Rabu',
+      tanggal_mulai: '2027-05-12',
+      tanggal_selesai: '2027-05-12',
+      jenis_kegiatan: 'Kegiatan Utama',
+      kepastian_tanggal: 'Pasti',
+      status: 'Rencana'
+    }
+  });
+  expect(wedRes.status()).toBe(200);
+  const wedJson = await wedRes.json();
+  expect(wedJson.can_schedule).toBe(true);
+  expect(wedJson.verdict).toContain('CATATAN');
+  expect(wedJson.findings.some((f) => /HIMAKOM Day/i.test(f.message))).toBe(true);
+});
+
+test('Regresi Cycle 2 UI Publik: Salin Kode & Cek Status Tiket >=44px, #jumpOprecBtn fokus, landscape 640x360 drawer, tap target link >=44px, dan :focus-visible kontras di #021446', async ({ page }) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  // 1. #jumpOprecBtn transfers focus into #kalender (#kalenderTitle)
+  await page.locator('#jumpOprecBtn').click();
+  await expect(page.locator('#kalenderTitle')).toBeFocused();
+
+  // 2. Interactive links >= 44px height
+  for (const selector of ['.brand', '.channel-item a', '.footer-col a', '.footer-bottom a']) {
+    await assertMinTapTargets(page, selector, `desktop ${selector}`);
+  }
+
+  // 3. :focus-visible outline on #021446 footer surface does NOT use #134192
+  await page.locator('.footer-brand .brand').focus();
+  await page.keyboard.press('Tab');
+  const footerOutlineColor = await page.evaluate(() => {
+    const active = document.activeElement;
+    return active ? getComputedStyle(active).outlineColor : '';
+  });
+  expect(footerOutlineColor).not.toBe('rgb(19, 65, 146)');
+
+  // 4. Post-submit #aspFeedback Salin Kode & Cek Status Tiket buttons (>=44px) + quick check flow
+  await page.locator('#aspTujuan').selectOption('PSDM');
+  await page.locator('#aspPesan').fill(`Uji tombol Salin Kode dan Cek Status Tiket Cycle 2 ${Date.now()}`);
+  await page.locator('#aspSubmitBtn').click();
+
+  await expect(page.locator('#aspFeedback')).toBeVisible();
+  const copyBtn = page.locator('#aspFeedback button', { hasText: 'Salin Kode' });
+  const quickBtn = page.locator('#aspFeedback button', { hasText: 'Cek Status Tiket' });
+  await expect(copyBtn).toBeVisible();
+  await expect(quickBtn).toBeVisible();
+  await assertMinTapTargets(page, '#aspFeedback .btn', 'aspFeedback ticket actions');
+
+  await quickBtn.click();
+  await expect(page.locator('#ticketCodeInput')).toHaveValue(/^ASP-27-[0-9A-F]{6}$/);
+  await expect(page.locator('#ticketCheckResult')).toBeVisible();
+  await expect(page.locator('#ticketCheckResult')).toContainText('PSDM');
+
+  // 5. Mobile landscape 640x360: #siteNav.is-open stays within viewport (bottom <= 360) and sets inert on #main
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.locator('#menuToggle').click();
+  await expect(page.locator('#siteNav')).toHaveClass(/is-open/);
+  const navBox = await page.locator('#siteNav').boundingBox();
+  expect(navBox).not.toBeNull();
+  expect(navBox.y + navBox.height).toBeLessThanOrEqual(360);
+  expect(await page.locator('#main').evaluate((el) => el.hasAttribute('inert'))).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#siteNav')).not.toHaveClass(/is-open/);
+  expect(await page.locator('#main').evaluate((el) => el.hasAttribute('inert'))).toBe(false);
+
+  const cspViolations = await page.evaluate(() => window.__cspViolations || []);
+  expect(cspViolations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Regresi Cycle 2 /admin: inbox toolbar filter (#inboxStatusFilterBar, #inboxUnitFilter, #inboxSearch) & form-status-err pada DITOLAK', async ({ page }) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto('/admin', { waitUntil: 'networkidle' });
+
+  await page.locator('#adminPassphrase').fill('loka-dev-2027');
+  await page.locator('#adminLoginSubmit').click();
+  await expect(page.locator('#adminAppSection')).toBeVisible();
+
+  await expect(page.locator('#inboxToolbar')).toBeVisible();
+  const totalItems = await page.locator('#adminAspirasiList .inbox-item').count();
+  expect(totalItems).toBeGreaterThanOrEqual(2);
+
+  // Filter by unit PSDM
+  await page.locator('#inboxUnitFilter').selectOption('PSDM');
+  const psdmCount = await page.locator('#adminAspirasiList .inbox-item').count();
+  expect(psdmCount).toBeGreaterThanOrEqual(1);
+  expect(psdmCount).toBeLessThan(totalItems);
+
+  // Filter by status diproses (while unit is all)
+  await page.locator('#inboxUnitFilter').selectOption('all');
+  await page.locator('#inboxStatusFilterBar [data-inbox-status="diproses"]').click();
+  const diprosesItems = page.locator('#adminAspirasiList .inbox-item');
+  const diprosesCount = await diprosesItems.count();
+  expect(diprosesCount).toBeGreaterThanOrEqual(1);
+
+  // Reset status to all & search by text
+  await page.locator('#inboxStatusFilterBar [data-inbox-status="all"]').click();
+  await page.locator('#inboxSearch').fill('Salin Kode dan Cek Status Tiket Cycle 2');
+  await expect(page.locator('#adminAspirasiList .inbox-item')).toHaveCount(1);
+
+  // Clear search
+  await page.locator('#inboxSearch').fill('');
+  await expect(page.locator('#adminAspirasiList .inbox-item')).toHaveCount(totalItems);
+
+  // Conflict Checker DITOLAK uses form-status-err
+  await page.locator('#draftStart').fill('2027-04-24');
+  await page.locator('#draftEnd').fill('2027-04-24');
+  await page.locator('#draftKind').selectOption('Kegiatan Utama');
+  await page.locator('#draftCertainty').selectOption('Pasti');
+  await page.getByRole('button', { name: 'Cek Aturan Bentrok' }).click();
+  await expect(page.locator('#conflictCheckResult')).toContainText('DITOLAK');
+  await expect(page.locator('#conflictCheckResult')).toHaveClass(/form-status-err/);
+
+  const cspViolations = await page.evaluate(() => window.__cspViolations || []);
+  expect(cspViolations).toEqual([]);
+  expect(errors).toEqual([]);
 });

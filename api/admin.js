@@ -1,51 +1,80 @@
 import {
   DEPT_UNIT_CODES,
-  extractBearerToken,
   getExpectedAdminPassphrase,
   getSigningSecret,
   hasPermission,
   RBAC_ROLES,
   signSessionToken,
+  verifyActiveSession,
   verifyPassphraseTimingSafe,
-  verifySessionToken
+  verifySameOrigin
 } from '../lib/auth.mjs';
 import {
+  computeDurationDays,
+  computeEventStage,
   enrichCalendarEvents,
   evaluateConflicts,
   filterPublicEvents,
   getTodayWita,
-  isValidIsoDate
+  isValidIsoDate,
+  resolveEventColors,
+  validateCalendarDraftInput,
+  WITA_TIMEZONE
 } from '../lib/calendar-logic.mjs';
 import {
+  appendAuditLog,
   checkRateLimit,
   getClientIp,
   getStorageMode,
   listAspirasiRecords,
   listAuditLogs,
   loadStaticData,
+  peekRateLimit,
+  revokeSessionToken,
   sanitizePlainText,
+  SHEETS_STATUS_V3,
   updateAspirasiRecord
 } from '../lib/storage.mjs';
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+
   const url = new URL(req.url, 'http://localhost');
   const action = url.searchParams.get('action') || '';
   const resource = url.searchParams.get('resource') || 'overview';
 
   // 1. Login endpoint (POST /api/admin?action=login)
   if (req.method === 'POST' && action === 'login') {
-    const ipKey = getClientIp(req);
-    const limit = checkRateLimit(`admin-login:${ipKey}`, 8, 10 * 60 * 1000);
-    if (!limit.allowed) {
-      return res.status(429).json({
+    if (!verifySameOrigin(req)) {
+      return res.status(403).json({
         ok: false,
-        error: `Terlalu banyak percobaan masuk. Coba lagi dalam ${limit.retryAfterSec} detik.`
+        error: 'Permintaan lintas origin tidak diizinkan.'
       });
     }
 
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const ipKey = getClientIp(req);
+    const reqLimit = checkRateLimit(`admin-login-req:${ipKey}`, 30, 10 * 60 * 1000);
+    if (!reqLimit.allowed) {
+      return res.status(429).json({
+        ok: false,
+        error: `Terlalu banyak permintaan masuk. Coba lagi dalam ${reqLimit.retryAfterSec} detik ya.`
+      });
+    }
+
+    const failPeek = peekRateLimit(`admin-login-fail:${ipKey}`, 8, 10 * 60 * 1000);
+    if (!failPeek.allowed) {
+      return res.status(429).json({
+        ok: false,
+        error: `Terlalu banyak percobaan kata sandi gagal. Coba lagi dalam ${failPeek.retryAfterSec} detik ya.`
+      });
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ ok: false, error: 'Body login harus berupa objek JSON yang valid.' });
+    }
+    const body = req.body;
     const role = String(body.role || 'superadmin_bph');
-    if (!RBAC_ROLES[role]) {
+    if (!Object.hasOwn(RBAC_ROLES, role)) {
       return res.status(400).json({ ok: false, error: 'Role tidak dikenal.' });
     }
 
@@ -80,10 +109,24 @@ export default async function handler(req, res) {
     const name = sanitizePlainText(String(body.name || 'Pengurus Inti'), 60) || 'Pengurus Inti';
 
     if (!verifyPassphraseTimingSafe(passphrase, expected)) {
+      checkRateLimit(`admin-login-fail:${ipKey}`, 8, 10 * 60 * 1000);
       return res.status(401).json({ ok: false, error: 'Kata sandi akses tidak sesuai.' });
     }
 
     const token = signSessionToken({ role, name, unit_code: unitCode });
+    try {
+      await appendAuditLog({
+        actor_role: role,
+        actor_label: name,
+        action: 'admin_login',
+        entity_type: 'admin_session',
+        entity_id: role,
+        after_data: { unit_code: unitCode }
+      });
+    } catch (err) {
+      console.error('[api/admin:login:audit]', err);
+    }
+
     return res.status(200).json({
       ok: true,
       token,
@@ -97,11 +140,59 @@ export default async function handler(req, res) {
     });
   }
 
-  // 2. All other endpoints require valid Bearer session
-  const token = extractBearerToken(req);
-  const session = verifySessionToken(token);
+  // 2. All other endpoints require valid active (non-revoked) Bearer session
+  const session = await verifyActiveSession(req);
   if (!session) {
-    return res.status(401).json({ ok: false, error: 'Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.' });
+    return res.status(401).json({ ok: false, error: 'Sesi kamu tidak valid atau sudah berakhir. Silakan masuk kembali.' });
+  }
+
+  // POST /api/admin?action=logout
+  if (req.method === 'POST' && action === 'logout') {
+    if (!verifySameOrigin(req)) {
+      return res.status(403).json({ ok: false, error: 'Permintaan lintas origin tidak diizinkan.' });
+    }
+    try {
+      const revokeRes = await revokeSessionToken(session.jti, session.exp);
+      if (!revokeRes.persisted) {
+        return res.status(503).json({
+          ok: false,
+          persisted: false,
+          error: 'unconfigured_preview',
+          message: 'Sesi di browser bisa dihapus, tapi pencabutan token di server belum aktif karena database pratinjau belum terhubung.'
+        });
+      }
+      await appendAuditLog({
+        actor_role: session.role,
+        actor_label: session.name,
+        action: 'admin_logout',
+        entity_type: 'admin_session',
+        entity_id: session.jti || session.role,
+        after_data: { unit_code: session.unit_code || null }
+      });
+      return res.status(200).json({
+        ok: true,
+        persisted: true,
+        message: 'Kamu sudah keluar dan sesi token berhasil dicabut.'
+      });
+    } catch (err) {
+      console.error('[api/admin:logout]', err);
+      return res.status(500).json({ ok: false, error: 'Gagal mencabut sesi keluar.' });
+    }
+  }
+
+  // GET /api/admin?resource=session
+  if (req.method === 'GET' && resource === 'session') {
+    return res.status(200).json({
+      ok: true,
+      user: {
+        name: session.name,
+        role: session.role,
+        unit_code: session.unit_code || null,
+        role_label: RBAC_ROLES[session.role].label,
+        permissions: RBAC_ROLES[session.role].permissions
+      },
+      exp: session.exp
+    });
   }
 
   const canReadAspirasi = hasPermission(session.role, 'aspirasi:read');
@@ -110,20 +201,14 @@ export default async function handler(req, res) {
   // GET /api/admin?resource=overview
   if (req.method === 'GET' && resource === 'overview') {
     try {
-      const [cal, proker, org, rawAspirasi, logs] = await Promise.all([
+      const targetUnit = session.role === 'kadep' ? session.unit_code : undefined;
+      const [cal, proker, org, aspirasi, logs] = await Promise.all([
         loadStaticData('kalender-2027.json'),
         loadStaticData('proker-2027.json'),
         loadStaticData('organisasi-2027.json'),
-        canReadAspirasi ? listAspirasiRecords() : Promise.resolve(null),
+        canReadAspirasi ? listAspirasiRecords({ targetUnit }) : Promise.resolve(null),
         canReadAudit ? listAuditLogs(20) : Promise.resolve(null)
       ]);
-
-      let aspirasi = rawAspirasi;
-      if (aspirasi !== null && session.role === 'kadep') {
-        aspirasi = session.unit_code
-          ? aspirasi.filter((item) => item.target_unit === session.unit_code)
-          : [];
-      }
 
       const enriched = enrichCalendarEvents(cal, getTodayWita());
       const hardConflicts = enriched.filter((e) => e.konflik.some((k) => k.severity === 'hard'));
@@ -149,7 +234,8 @@ export default async function handler(req, res) {
           aspirasi_baru: aspirasi === null ? null : aspirasi.filter((a) => a.status === 'masuk').length
         },
         aspirasi,
-        audit_logs: logs
+        audit_logs: logs,
+        sheets_status: SHEETS_STATUS_V3
       });
     } catch (err) {
       console.error('[api/admin:overview]', err);
@@ -160,15 +246,11 @@ export default async function handler(req, res) {
   // GET /api/admin?resource=aspirasi
   if (req.method === 'GET' && resource === 'aspirasi') {
     if (!canReadAspirasi) {
-      return res.status(403).json({ ok: false, error: 'Role kamu tidak punya izin membaca daftar aspirasi.' });
+      return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin membaca daftar aspirasi.' });
     }
     try {
-      let aspirasi = await listAspirasiRecords();
-      if (session.role === 'kadep') {
-        aspirasi = session.unit_code
-          ? aspirasi.filter((item) => item.target_unit === session.unit_code)
-          : [];
-      }
+      const targetUnit = session.role === 'kadep' ? session.unit_code : undefined;
+      const aspirasi = await listAspirasiRecords({ targetUnit });
       return res.status(200).json({ ok: true, aspirasi });
     } catch (err) {
       console.error('[api/admin:aspirasi:get]', err);
@@ -178,10 +260,16 @@ export default async function handler(req, res) {
 
   // PATCH /api/admin?resource=aspirasi
   if (req.method === 'PATCH' && resource === 'aspirasi') {
-    if (!hasPermission(session.role, 'aspirasi:update')) {
-      return res.status(403).json({ ok: false, error: 'Role kamu tidak punya izin mengubah status aspirasi.' });
+    if (!verifySameOrigin(req)) {
+      return res.status(403).json({ ok: false, error: 'Permintaan lintas origin tidak diizinkan.' });
     }
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (!hasPermission(session.role, 'aspirasi:update')) {
+      return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin mengubah status aspirasi.' });
+    }
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ ok: false, error: 'Body pembaruan aspirasi harus berupa objek JSON yang valid.' });
+    }
+    const body = req.body;
     if (!body.id) {
       return res.status(400).json({ ok: false, error: 'ID aspirasi wajib diisi.' });
     }
@@ -212,29 +300,76 @@ export default async function handler(req, res) {
     }
   }
 
+  // GET /api/admin?resource=kalender
+  if (req.method === 'GET' && resource === 'kalender') {
+    if (!hasPermission(session.role, 'kalender:validate')) {
+      return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin membaca kalender internal.' });
+    }
+    try {
+      const cal = await loadStaticData('kalender-2027.json');
+      const todayWita = getTodayWita();
+      const conflictMap = evaluateConflicts(cal.events || []);
+      const events = (cal.events || []).map((ev) => ({
+        ...ev,
+        durasi_hari: computeDurationDays(ev.tanggal_mulai, ev.tanggal_selesai),
+        tahap: computeEventStage(ev, todayWita),
+        warna: resolveEventColors(ev, cal),
+        konflik: conflictMap.get(ev.id) || []
+      }));
+
+      return res.status(200).json({
+        ok: true,
+        timezone: WITA_TIMEZONE,
+        today_wita: todayWita,
+        sheet_sync_status: 'public_ok',
+        sheets_status: SHEETS_STATUS_V3,
+        total: events.length,
+        events
+      });
+    } catch (err) {
+      console.error('[api/admin:kalender:get]', err);
+      return res.status(500).json({ ok: false, error: 'Gagal memuat kalender internal pengurus.' });
+    }
+  }
+
   // POST /api/admin?resource=kalender-check
   if (req.method === 'POST' && resource === 'kalender-check') {
-    if (!hasPermission(session.role, 'kalender:validate')) {
-      return res.status(403).json({ ok: false, error: 'Tidak punya izin validasi kalender.' });
+    if (!verifySameOrigin(req)) {
+      return res.status(403).json({ ok: false, error: 'Permintaan lintas origin tidak diizinkan.' });
     }
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (!hasPermission(session.role, 'kalender:validate')) {
+      return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin validasi kalender.' });
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ ok: false, error: 'Body pemeriksaan kalender harus berupa objek JSON yang valid.' });
+    }
+    const body = req.body;
+    const validation = validateCalendarDraftInput(body);
+    if (!validation.ok) {
+      return res.status(400).json({ ok: false, error: validation.error });
+    }
+
+    if (validation.status === 'Batal') {
+      return res.status(200).json({
+        ok: true,
+        can_schedule: true,
+        findings: [],
+        verdict: 'AMAN: Agenda berstatus Batal disembunyikan dari publik dan tidak memicu bentrok jadwal.'
+      });
+    }
+
     const draft = {
       id: '__draft__',
       nama_tampil: sanitizePlainText(String(body.nama_tampil || 'Draf Kegiatan'), 40) || 'Draf Kegiatan',
-      tanggal_mulai: String(body.tanggal_mulai || ''),
-      tanggal_selesai: String(body.tanggal_selesai || ''),
-      kepastian_tanggal: body.kepastian_tanggal === 'Opsi Kemungkinan' ? 'Opsi Kemungkinan' : 'Pasti',
-      jenis_kegiatan: body.jenis_kegiatan === 'Rutin / Sampingan' ? 'Rutin / Sampingan' : 'Kegiatan Utama',
-      group_opsi: body.group_opsi ? sanitizePlainText(String(body.group_opsi), 40) : null,
-      status: body.status === 'Ditunda' ? 'Ditunda' : 'Rencana',
+      tanggal_mulai: validation.tanggal_mulai,
+      tanggal_selesai: validation.tanggal_selesai,
+      kepastian_tanggal: validation.kepastian_tanggal,
+      jenis_kegiatan: validation.jenis_kegiatan,
+      group_opsi: validation.group_opsi ? sanitizePlainText(validation.group_opsi, 40) : null,
+      status: validation.status,
       tampil_publik: true
     };
-    if (!isValidIsoDate(draft.tanggal_mulai) || !isValidIsoDate(draft.tanggal_selesai)) {
-      return res.status(400).json({ ok: false, error: 'Tanggal tidak valid. Gunakan tanggal kalender nyata format YYYY-MM-DD.' });
-    }
-    if (draft.tanggal_selesai < draft.tanggal_mulai) {
-      return res.status(400).json({ ok: false, error: 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.' });
-    }
 
     try {
       const cal = await loadStaticData('kalender-2027.json');
@@ -258,10 +393,44 @@ export default async function handler(req, res) {
     }
   }
 
+  // GET /api/admin?resource=audit
+  if (req.method === 'GET' && resource === 'audit') {
+    if (!canReadAudit) {
+      return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin membaca log audit.' });
+    }
+    const rawLimit = url.searchParams.get('limit');
+    let limit = 30;
+    if (rawLimit !== null && rawLimit !== '') {
+      if (!/^\d+$/.test(rawLimit)) {
+        return res.status(400).json({ ok: false, error: 'Parameter limit harus angka bulat antara 1 sampai 100.' });
+      }
+      const parsed = Number(rawLimit);
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {
+        return res.status(400).json({ ok: false, error: 'Parameter limit harus antara 1 sampai 100.' });
+      }
+      limit = parsed;
+    }
+
+    try {
+      const logs = await listAuditLogs(limit);
+      return res.status(200).json({
+        ok: true,
+        total: logs.length,
+        audit_logs: logs
+      });
+    } catch (err) {
+      console.error('[api/admin:audit]', err);
+      return res.status(500).json({ ok: false, error: 'Gagal memuat riwayat audit.' });
+    }
+  }
+
   // POST /api/admin?resource=sync-preview
   if (req.method === 'POST' && resource === 'sync-preview') {
+    if (!verifySameOrigin(req)) {
+      return res.status(403).json({ ok: false, error: 'Permintaan lintas origin tidak diizinkan.' });
+    }
     if (!hasPermission(session.role, 'sync:preview')) {
-      return res.status(403).json({ ok: false, error: 'Role kamu tidak punya izin menjalankan pratinjau sinkronisasi data.' });
+      return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin menjalankan pratinjau sinkronisasi data.' });
     }
     try {
       const [profil, org, proker, cal] = await Promise.all([
@@ -331,6 +500,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         checks,
+        external_sheets: SHEETS_STATUS_V3,
         summary: {
           passed,
           total: checks.length,
