@@ -765,10 +765,45 @@ section[id],
 }
 
 .org-tier {
+  position: relative;
   background: var(--bg-canvas);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: clamp(16px, 2.2vw, 24px);
+}
+
+@media (min-width: 768px) {
+  .org-stack-arch {
+    gap: 28px;
+  }
+
+  .org-stack-arch .org-tier-dpo::after,
+  .org-stack-arch .org-tier-bph::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 2px;
+    height: 28px;
+    background: var(--border-strong);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .org-stack-arch .org-tier-bph::before,
+  .org-stack-arch .org-tier-depts::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg-canvas);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
 }
 
 .org-tier-head {
@@ -806,6 +841,14 @@ section[id],
   gap: 10px;
 }
 
+@media (min-width: 768px) {
+  .bph-tier-support {
+    position: relative;
+    padding-top: 16px;
+    border-top: 1px dashed var(--border-strong);
+  }
+}
+
 .bph-tier-label {
   font-size: 0.78rem;
   font-weight: 700;
@@ -830,6 +873,13 @@ section[id],
   align-content: start;
 }
 
+.role-sub-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
 .bph-tier-lead .role-box {
   background: var(--accent-soft);
   border-color: #c2d4f0;
@@ -847,9 +897,11 @@ section[id],
   font-size: 1rem;
 }
 
-.dept-list {
+.dept-arch-grid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 .dept-row {
@@ -858,18 +910,51 @@ section[id],
   padding: 16px;
   background: var(--bg-canvas);
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 14px 24px;
-  align-items: start;
+  gap: 10px;
+  align-content: start;
+  transition: border-color var(--t-fast), background-color var(--t-fast);
 }
 
-.dept-identity {
+.dept-row.is-expanded {
+  border-color: var(--accent);
+  background: var(--bg-subtle);
+}
+
+.dept-head-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+
+.dept-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dept-title-group h4 {
+  font-size: 1.04rem;
+}
+
+.dept-summary {
+  font-size: 0.92rem;
+}
+
+.dept-detail-panel {
   display: grid;
-  gap: 6px;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
-.dept-identity h4 {
-  font-size: 1.05rem;
+.dept-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .dept-sublist {
@@ -918,14 +1003,48 @@ section[id],
   gap: 10px 16px;
 }
 
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(520px, 100%);
+}
+
 .search-input {
-  width: min(420px, 100%);
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-canvas);
   color: var(--ink-strong);
+}
+
+.search-kbd-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.search-kbd-hint kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-canvas);
+  color: var(--ink-strong);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
 }
 
 .proker-list {
@@ -1014,10 +1133,452 @@ section[id],
 /* ==========================================================================
    KALENDER 2027 (WITA, 12 Months, Custom Colors, Conflict Rules)
    ========================================================================== */
+/* ==========================================================================
+   OPREC 2027 SPOTLIGHT & KALENDER 2027 (Timeline + Grid Bulanan)
+   ========================================================================== */
+.oprec-spotlight {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  padding: clamp(16px, 2.5vw, 24px);
+  margin-bottom: 22px;
+  display: grid;
+  gap: 18px;
+}
+
+.oprec-spotlight-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.oprec-spotlight-intro {
+  display: grid;
+  gap: 6px;
+  max-width: 60ch;
+}
+
+.oprec-spotlight-intro h3 {
+  font-size: clamp(1.2rem, 2.2vw, 1.45rem);
+}
+
+.oprec-countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(60px, 1fr));
+  gap: 8px;
+}
+
+.countdown-cell {
+  background: var(--navy-anchor);
+  color: #ffffff;
+  border-radius: var(--radius-sm);
+  padding: 10px 8px;
+  text-align: center;
+  display: grid;
+  gap: 2px;
+}
+
+.countdown-num {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.countdown-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #bfdbfe;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.oprec-spotlight-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 24px;
+  align-items: start;
+}
+
+.oprec-stages-panel,
+.oprec-dept-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.oprec-stages-panel h4,
+.oprec-dept-panel h4 {
+  font-size: 0.94rem;
+}
+
+.oprec-stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.oprec-stage-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--t-press), background-color var(--t-fast), border-color var(--t-fast);
+}
+
+.oprec-stage-btn:active {
+  transform: scale(0.98);
+}
+
+.oprec-stage-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.oprec-stage-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.oprec-stage-copy strong {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  color: var(--ink-strong);
+}
+
+.oprec-dept-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.oprec-dept-tab {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+
+.oprec-dept-card {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.oprec-dept-card-head {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.oprec-dept-proker-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+  color: var(--ink-body);
+}
+
+.oprec-register-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 .calendar-toolbar {
   display: grid;
   gap: 12px;
   margin-bottom: 18px;
+}
+
+.calendar-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cal-view-toggle {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+
+.cal-seg-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  border-radius: 4px;
+  background: var(--navy-anchor);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.cal-seg-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-body);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--t-fast), transform var(--t-press);
+}
+
+.cal-seg-btn:active {
+  transform: scale(0.98);
+}
+
+.cal-seg-btn.is-active {
+  color: #ffffff;
+}
+
+.calendar-grid-view {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.cal-grid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.cal-grid-title-wrap {
+  text-align: center;
+  display: grid;
+  gap: 2px;
+}
+
+.cal-grid-title-wrap h3 {
+  font-size: 1.15rem;
+}
+
+.cal-nav-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.calendar-grid-shell {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  overflow: hidden;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--navy-anchor);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cal-weekdays span {
+  padding: 9px 4px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal-cell {
+  min-height: 108px;
+  padding: 6px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  background: var(--bg-canvas);
+}
+
+.cal-cell:nth-child(7n) {
+  border-right: 0;
+}
+
+.cal-cell-pad {
+  background: var(--bg-subtle);
+}
+
+.cal-cell.is-wednesday {
+  background: #f9fbff;
+}
+
+.cal-cell.is-selected {
+  background: var(--accent-soft);
+}
+
+.cal-cell-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 28px;
+}
+
+.cal-day-num {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.cal-day-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  width: 100%;
+  transition: background-color var(--t-fast), border-color var(--t-fast), transform var(--t-press);
+}
+
+.cal-day-trigger:active {
+  transform: scale(0.97);
+}
+
+.cal-day-trigger[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.cal-day-dots {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.cal-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.cal-wed-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--navy-anchor);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.cal-wed-marker {
+  margin-top: auto;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.2;
+}
+
+.cal-cell-chips {
+  display: grid;
+  gap: 4px;
+}
+
+.cal-chip {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: transform var(--t-press), opacity var(--t-fast);
+}
+
+.cal-chip:active {
+  transform: scale(0.98);
+}
+
+.cal-day-detail {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.cal-day-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .month-pills {
@@ -1430,6 +1991,76 @@ section[id],
   gap: 16px;
 }
 
+.transparansi-panel {
+  margin-top: clamp(28px, 4vw, 40px);
+  padding-top: clamp(24px, 3.5vw, 32px);
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 18px;
+}
+
+.transparansi-head {
+  display: grid;
+  gap: 6px;
+  max-width: 68ch;
+}
+
+.transparansi-head h3 {
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+}
+
+.transparansi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.transparansi-grid h4 {
+  font-size: 1.02rem;
+}
+
+.transparansi-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.transparansi-item-head {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kas-metrics {
+  width: 100%;
+  margin: 4px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.kas-metrics dt {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.kas-metrics dd {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
 .site-footer {
   background: var(--navy-anchor);
   color: #dbeafe;
@@ -1614,6 +2245,25 @@ section[id],
   animation: modal-dialog-in 200ms var(--t-base);
 }
 
+.modal-sheet-handle {
+  display: none;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 0 6px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.modal-sheet-handle span {
+  display: block;
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
 .modal-head {
   display: flex;
   align-items: flex-start;
@@ -1761,7 +2411,9 @@ section[id],
   .hero-grid,
   .about-grid,
   .contact-grid,
-  .dept-row,
+  .dept-arch-grid,
+  .oprec-spotlight-grid,
+  .transparansi-grid,
   .rules-details-body,
   .admin-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1769,6 +2421,30 @@ section[id],
 
   .admin-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .cal-cell {
+    min-height: 52px;
+    padding: 2px;
+    align-items: stretch;
+  }
+
+  .cal-cell-chips,
+  .cal-wed-marker {
+    display: none;
+  }
+
+  .cal-day-dots {
+    display: flex;
+  }
+
+  .cal-day-trigger {
+    flex-direction: column;
+    justify-content: center;
+    padding: 4px 2px;
+    gap: 3px;
   }
 }
 
@@ -1801,6 +2477,18 @@ section[id],
     min-height: 168px;
   }
 
+  .search-kbd-hint {
+    display: none;
+  }
+
+  .oprec-stages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cal-view-toggle {
+    width: 100%;
+  }
+
   .inbox-toolbar-controls,
   .field-row-2 {
     grid-template-columns: minmax(0, 1fr);
@@ -1821,6 +2509,35 @@ section[id],
 
   .month-btn[data-month-key="all"] {
     grid-column: 1 / -1;
+  }
+
+  /* Mobile-native bottom sheet for #detailModal */
+  .modal {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .modal-dialog {
+    width: 100%;
+    max-height: 88dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: 0;
+    padding: 10px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    will-change: transform;
+  }
+
+  .modal:not([hidden]) .modal-dialog {
+    animation: none;
+  }
+
+  .modal-sheet-handle {
+    display: flex;
+  }
+}
+
+@media (max-width: 379px) {
+  .calendar-grid-shell {
+    margin-inline: calc(-1 * var(--pad-x) + 4px);
   }
 }
 
@@ -1903,6 +2620,19 @@ section[id],
   .event-row:hover {
     background-color: var(--bg-subtle);
     border-color: var(--border-strong);
+  }
+
+  .oprec-stage-btn:hover {
+    background-color: var(--bg-subtle);
+    border-color: var(--accent);
+  }
+
+  .cal-chip:hover {
+    opacity: 0.9;
+  }
+
+  .cal-day-trigger:hover {
+    background-color: var(--accent-soft);
   }
 
   .modal-close:hover {

@@ -24,17 +24,48 @@ import {
 import {
   appendAuditLog,
   checkRateLimit,
+  createAttendanceSessionRecord,
+  createCalendarEventRecord,
+  createProgramRecord,
+  deleteCalendarEventRecord,
   getClientIp,
   getStorageMode,
   listAspirasiRecords,
+  listAttendanceSessions,
   listAuditLogs,
+  loadEffectiveCalendarEvents,
+  loadEffectivePrograms,
   loadStaticData,
+  loadSyncSourcesStatus,
   peekRateLimit,
   revokeSessionToken,
   sanitizePlainText,
-  SHEETS_STATUS_V3,
-  updateAspirasiRecord
+  updateAspirasiRecord,
+  updateCalendarEventRecord,
+  updateProgramRecord,
+  verifyAttendanceQrCheckin
 } from '../lib/storage.mjs';
+
+function sendHandledError(res, err, fallbackMsg) {
+  const code = err?.statusCode;
+  if (code === 503) {
+    return res.status(503).json({
+      ok: false,
+      persisted: false,
+      error: err.code || 'unconfigured_preview',
+      message: err.message
+    });
+  }
+  if (code === 400 || code === 403 || code === 404 || code === 409) {
+    return res.status(code).json({
+      ok: false,
+      error: err.message,
+      ...(Array.isArray(err.findings) ? { findings: err.findings } : {})
+    });
+  }
+  console.error('[api/admin]', err);
+  return res.status(500).json({ ok: false, error: fallbackMsg });
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -202,12 +233,13 @@ export default async function handler(req, res) {
   if (req.method === 'GET' && resource === 'overview') {
     try {
       const targetUnit = session.role === 'kadep' ? session.unit_code : undefined;
-      const [cal, proker, org, aspirasi, logs] = await Promise.all([
-        loadStaticData('kalender-2027.json'),
-        loadStaticData('proker-2027.json'),
+      const [cal, proker, org, aspirasi, logs, sheetsStatus] = await Promise.all([
+        loadEffectiveCalendarEvents({ includePrivate: false, includeCancelled: false }),
+        loadEffectivePrograms({ includeNonPublished: false }),
         loadStaticData('organisasi-2027.json'),
         canReadAspirasi ? listAspirasiRecords({ targetUnit }) : Promise.resolve(null),
-        canReadAudit ? listAuditLogs(20) : Promise.resolve(null)
+        canReadAudit ? listAuditLogs(20) : Promise.resolve(null),
+        loadSyncSourcesStatus()
       ]);
 
       const enriched = enrichCalendarEvents(cal, getTodayWita());
@@ -235,7 +267,7 @@ export default async function handler(req, res) {
         },
         aspirasi,
         audit_logs: logs,
-        sheets_status: SHEETS_STATUS_V3
+        sheets_status: sheetsStatus
       });
     } catch (err) {
       console.error('[api/admin:overview]', err);
@@ -292,44 +324,114 @@ export default async function handler(req, res) {
       }
       return res.status(200).json({ ok: true, record: updated });
     } catch (err) {
-      if (err?.statusCode === 400) {
-        return res.status(400).json({ ok: false, error: err.message });
-      }
-      console.error('[api/admin:aspirasi:patch]', err);
-      return res.status(500).json({ ok: false, error: 'Gagal memperbarui status aspirasi.' });
+      return sendHandledError(res, err, 'Gagal memperbarui status aspirasi.');
     }
   }
 
-  // GET /api/admin?resource=kalender
-  if (req.method === 'GET' && resource === 'kalender') {
-    if (!hasPermission(session.role, 'kalender:validate')) {
-      return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin membaca kalender internal.' });
-    }
-    try {
-      const cal = await loadStaticData('kalender-2027.json');
-      const todayWita = getTodayWita();
-      const conflictMap = evaluateConflicts(cal.events || []);
-      const events = (cal.events || []).map((ev) => ({
-        ...ev,
-        durasi_hari: computeDurationDays(ev.tanggal_mulai, ev.tanggal_selesai),
-        tahap: computeEventStage(ev, todayWita),
-        warna: resolveEventColors(ev, cal),
-        konflik: conflictMap.get(ev.id) || []
-      }));
+  // KALENDER 2027 CRUD (GET / POST / PATCH / DELETE /api/admin?resource=kalender)
+  if (resource === 'kalender') {
+    if (req.method === 'GET') {
+      if (!hasPermission(session.role, 'kalender:validate')) {
+        return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin membaca kalender internal.' });
+      }
+      try {
+        const [cal, sheetsStatus] = await Promise.all([
+          loadEffectiveCalendarEvents({ includePrivate: true, includeCancelled: true }),
+          loadSyncSourcesStatus()
+        ]);
+        const todayWita = getTodayWita();
+        const conflictMap = evaluateConflicts(cal.events || []);
+        const events = (cal.events || []).map((ev) => ({
+          ...ev,
+          durasi_hari: computeDurationDays(ev.tanggal_mulai, ev.tanggal_selesai),
+          tahap: computeEventStage(ev, todayWita),
+          warna: resolveEventColors(ev, cal),
+          konflik: conflictMap.get(ev.id) || []
+        }));
 
-      return res.status(200).json({
-        ok: true,
-        timezone: WITA_TIMEZONE,
-        today_wita: todayWita,
-        sheet_sync_status: 'public_ok',
-        sheets_status: SHEETS_STATUS_V3,
-        total: events.length,
-        events
-      });
-    } catch (err) {
-      console.error('[api/admin:kalender:get]', err);
-      return res.status(500).json({ ok: false, error: 'Gagal memuat kalender internal pengurus.' });
+        return res.status(200).json({
+          ok: true,
+          storage_mode: cal.storage_mode,
+          data_source: cal.data_source,
+          timezone: WITA_TIMEZONE,
+          today_wita: todayWita,
+          sheet_sync_status: 'public_ok',
+          sheets_status: sheetsStatus,
+          total: events.length,
+          events
+        });
+      } catch (err) {
+        console.error('[api/admin:kalender:get]', err);
+        return res.status(500).json({ ok: false, error: 'Gagal memuat kalender internal pengurus.' });
+      }
     }
+
+    if (!verifySameOrigin(req)) {
+      return res.status(403).json({ ok: false, error: 'Permintaan lintas origin tidak diizinkan.' });
+    }
+    if (!hasPermission(session.role, 'kalender:manage')) {
+      return res.status(403).json({ ok: false, error: 'Hanya BPH Inti dan ICRC yang diizinkan mengelola Kalender 2027.' });
+    }
+
+    if (req.method === 'POST') {
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        return res.status(400).json({ ok: false, error: 'Body agenda kalender harus berupa objek JSON yang valid.' });
+      }
+      try {
+        const result = await createCalendarEventRecord(req.body, session);
+        return res.status(201).json({
+          ok: true,
+          record: result.record,
+          findings: result.findings
+        });
+      } catch (err) {
+        return sendHandledError(res, err, 'Gagal menambahkan agenda Kalender 2027.');
+      }
+    }
+
+    if (req.method === 'PATCH') {
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        return res.status(400).json({ ok: false, error: 'Body pembaruan kalender harus berupa objek JSON yang valid.' });
+      }
+      if (!req.body.id) {
+        return res.status(400).json({ ok: false, error: 'ID agenda wajib diisi untuk pembaruan.' });
+      }
+      try {
+        const result = await updateCalendarEventRecord(String(req.body.id), req.body, session);
+        if (!result) {
+          return res.status(404).json({ ok: false, error: 'Agenda kalender tidak ditemukan.' });
+        }
+        return res.status(200).json({
+          ok: true,
+          record: result.record,
+          findings: result.findings
+        });
+      } catch (err) {
+        return sendHandledError(res, err, 'Gagal memperbarui agenda Kalender 2027.');
+      }
+    }
+
+    if (req.method === 'DELETE') {
+      const targetId = url.searchParams.get('id') || (req.body && typeof req.body === 'object' ? req.body.id : '');
+      if (!targetId || typeof targetId !== 'string' || !targetId.trim()) {
+        return res.status(400).json({ ok: false, error: 'ID agenda wajib diisi untuk penghapusan.' });
+      }
+      try {
+        const removed = await deleteCalendarEventRecord(targetId, session);
+        if (!removed) {
+          return res.status(404).json({ ok: false, error: 'Agenda kalender tidak ditemukan.' });
+        }
+        return res.status(200).json({
+          ok: true,
+          deleted_id: targetId.trim(),
+          record: removed
+        });
+      } catch (err) {
+        return sendHandledError(res, err, 'Gagal menghapus agenda Kalender 2027.');
+      }
+    }
+
+    return res.status(405).json({ ok: false, error: 'Metode tidak diizinkan untuk resource kalender.' });
   }
 
   // POST /api/admin?resource=kalender-check
@@ -359,6 +461,7 @@ export default async function handler(req, res) {
       });
     }
 
+    const excludeId = typeof body.exclude_id === 'string' && body.exclude_id.trim() ? body.exclude_id.trim() : null;
     const draft = {
       id: '__draft__',
       nama_tampil: sanitizePlainText(String(body.nama_tampil || 'Draf Kegiatan'), 40) || 'Draf Kegiatan',
@@ -372,8 +475,9 @@ export default async function handler(req, res) {
     };
 
     try {
-      const cal = await loadStaticData('kalender-2027.json');
-      const conflictMap = evaluateConflicts([...cal.events, draft]);
+      const cal = await loadEffectiveCalendarEvents({ includePrivate: true, includeCancelled: true });
+      const baseEvents = excludeId ? (cal.events || []).filter((e) => e.id !== excludeId) : (cal.events || []);
+      const conflictMap = evaluateConflicts([...baseEvents, draft]);
       const findings = conflictMap.get('__draft__') || [];
       const hasHard = findings.some((f) => f.severity === 'hard');
 
@@ -390,6 +494,160 @@ export default async function handler(req, res) {
     } catch (err) {
       console.error('[api/admin:kalender-check]', err);
       return res.status(500).json({ ok: false, error: 'Gagal memeriksa irisan kalender.' });
+    }
+  }
+
+  // PROKER APPROVAL WORKFLOW (GET / POST / PATCH /api/admin?resource=proker)
+  if (resource === 'proker') {
+    if (req.method === 'GET') {
+      if (!hasPermission(session.role, 'proker:read')) {
+        return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin membaca daftar program kerja.' });
+      }
+      try {
+        const unit = url.searchParams.get('unit');
+        const status = url.searchParams.get('status');
+        const q = url.searchParams.get('q') || '';
+        const publishStatusFilter = url.searchParams.get('publish_status');
+
+        const [data, sheetsStatus] = await Promise.all([
+          loadEffectivePrograms({ unit, status, q, includeNonPublished: true }),
+          loadSyncSourcesStatus()
+        ]);
+
+        let list = data.programs;
+        if (publishStatusFilter && publishStatusFilter !== 'all') {
+          list = list.filter((p) => p.publish_status === publishStatusFilter);
+        }
+
+        return res.status(200).json({
+          ok: true,
+          storage_mode: data.storage_mode,
+          data_source: data.data_source,
+          data_sync_status: data.data_sync_status,
+          catatan_sinkronisasi: data.catatan_sinkronisasi,
+          sheets_status: sheetsStatus,
+          total: list.length,
+          programs: list
+        });
+      } catch (err) {
+        console.error('[api/admin:proker:get]', err);
+        return res.status(500).json({ ok: false, error: 'Gagal memuat data program kerja internal.' });
+      }
+    }
+
+    if (!verifySameOrigin(req)) {
+      return res.status(403).json({ ok: false, error: 'Permintaan lintas origin tidak diizinkan.' });
+    }
+
+    if (req.method === 'POST') {
+      if (!hasPermission(session.role, 'proker:draft')) {
+        return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin membuat draf program kerja.' });
+      }
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        return res.status(400).json({ ok: false, error: 'Body program kerja harus berupa objek JSON yang valid.' });
+      }
+      const requestedStatus = String(req.body.publish_status || 'draft').trim();
+      if (
+        (requestedStatus === 'published' || requestedStatus === 'archived') &&
+        !hasPermission(session.role, 'proker:publish')
+      ) {
+        return res.status(403).json({
+          ok: false,
+          error: 'Hanya BPH Inti, ICRC, atau Sekretaris Umum yang bisa langsung menerbitkan atau mengarsipkan proker.'
+        });
+      }
+      try {
+        const record = await createProgramRecord(req.body, session);
+        return res.status(201).json({ ok: true, record });
+      } catch (err) {
+        return sendHandledError(res, err, 'Gagal menyimpan draf program kerja.');
+      }
+    }
+
+    if (req.method === 'PATCH') {
+      const canDraft = hasPermission(session.role, 'proker:draft');
+      const canPublish = hasPermission(session.role, 'proker:publish');
+      if (!canDraft && !canPublish) {
+        return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin memperbarui program kerja.' });
+      }
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        return res.status(400).json({ ok: false, error: 'Body pembaruan program kerja harus berupa objek JSON yang valid.' });
+      }
+      if (!req.body.id) {
+        return res.status(400).json({ ok: false, error: 'ID program kerja wajib diisi.' });
+      }
+      try {
+        const record = await updateProgramRecord(String(req.body.id), req.body, session, canPublish);
+        if (!record) {
+          return res.status(404).json({ ok: false, error: 'Program kerja tidak ditemukan.' });
+        }
+        return res.status(200).json({ ok: true, record });
+      } catch (err) {
+        return sendHandledError(res, err, 'Gagal memperbarui status program kerja.');
+      }
+    }
+
+    return res.status(405).json({ ok: false, error: 'Metode tidak diizinkan untuk resource proker.' });
+  }
+
+  // ATTENDANCE QR SESSIONS (GET / POST /api/admin?resource=absensi)
+  if (resource === 'absensi') {
+    if (req.method === 'GET') {
+      if (!hasPermission(session.role, 'absensi:read')) {
+        return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin melihat sesi absensi.' });
+      }
+      try {
+        const data = await listAttendanceSessions(session);
+        return res.status(200).json({
+          ok: true,
+          storage_mode: getStorageMode(),
+          total: data.sessions.length,
+          sessions: data.sessions,
+          checkins: data.checkins
+        });
+      } catch (err) {
+        console.error('[api/admin:absensi:get]', err);
+        return res.status(500).json({ ok: false, error: 'Gagal memuat sesi absensi QR.' });
+      }
+    }
+
+    if (req.method === 'POST') {
+      if (!verifySameOrigin(req)) {
+        return res.status(403).json({ ok: false, error: 'Permintaan lintas origin tidak diizinkan.' });
+      }
+      if (!hasPermission(session.role, 'absensi:create')) {
+        return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin membuat sesi absensi QR.' });
+      }
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        return res.status(400).json({ ok: false, error: 'Body sesi absensi harus berupa objek JSON yang valid.' });
+      }
+      try {
+        const created = await createAttendanceSessionRecord(req.body, session);
+        return res.status(201).json({ ok: true, session: created });
+      } catch (err) {
+        return sendHandledError(res, err, 'Gagal membuat sesi absensi QR.');
+      }
+    }
+
+    return res.status(405).json({ ok: false, error: 'Metode tidak diizinkan untuk resource absensi.' });
+  }
+
+  // ATTENDANCE QR VERIFIER (POST /api/admin?resource=absensi-verify)
+  if (req.method === 'POST' && resource === 'absensi-verify') {
+    if (!verifySameOrigin(req)) {
+      return res.status(403).json({ ok: false, error: 'Permintaan lintas origin tidak diizinkan.' });
+    }
+    if (!hasPermission(session.role, 'absensi:verify')) {
+      return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin memverifikasi absensi QR.' });
+    }
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ ok: false, error: 'Body verifikasi QR absensi harus berupa objek JSON yang valid.' });
+    }
+    try {
+      const result = await verifyAttendanceQrCheckin(req.body, session);
+      return res.status(200).json(result);
+    } catch (err) {
+      return sendHandledError(res, err, 'Gagal memverifikasi token QR absensi.');
     }
   }
 
@@ -433,11 +691,12 @@ export default async function handler(req, res) {
       return res.status(403).json({ ok: false, error: 'Role kamu tidak memiliki izin menjalankan pratinjau sinkronisasi data.' });
     }
     try {
-      const [profil, org, proker, cal] = await Promise.all([
+      const [profil, org, proker, cal, sheetsStatus] = await Promise.all([
         loadStaticData('profil-kabinet.json'),
         loadStaticData('organisasi-2027.json'),
-        loadStaticData('proker-2027.json'),
-        loadStaticData('kalender-2027.json')
+        loadEffectivePrograms({ includeNonPublished: false }),
+        loadEffectiveCalendarEvents({ includePrivate: true, includeCancelled: true }),
+        loadSyncSourcesStatus()
       ]);
 
       const publicEvents = filterPublicEvents(cal.events);
@@ -500,7 +759,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         checks,
-        external_sheets: SHEETS_STATUS_V3,
+        external_sheets: sheetsStatus,
         summary: {
           passed,
           total: checks.length,

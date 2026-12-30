@@ -623,9 +623,17 @@ test('Kontrak API v3: /api/health, /api/organisasi, /api/proker, /api/kalender, 
   expect(healthRes.headers()['x-frame-options']).toBe('DENY');
   const healthJson = await healthRes.json();
   expect(healthJson.ok).toBe(true);
-  expect(healthJson.version).toBe('v3');
+  expect(healthJson.version).toBe('v4');
   expect(healthJson.timezone).toBe('Asia/Makassar');
   expect(healthJson.sheets_status && typeof healthJson.sheets_status).toBe('object');
+  expect(healthJson.sheets_status.kalender_2027?.access_status).toBe('public_ok');
+  expect(healthJson.sheets_status.kalender_2027?.http_status).toBe(200);
+  expect(healthJson.sheets_status.organigram?.access_status).toBe('pending_401_unauthorized');
+  expect(healthJson.sheets_status.organigram?.public_mirror_id).toBe('1IUpL8LNb6GH2TpMBUhS3Iy_x7zhME770');
+  expect(healthJson.sheets_status.organigram?.public_mirror_status).toBe('template_2026_empty');
+  expect(healthJson.sheets_status.pendataan_proker?.access_status).toBe('pending_401_unauthorized');
+  expect(healthJson.sheets_status.pendataan_proker?.public_mirror_id).toBe('1L7cdJcngTkp5eFtFbIOFWpagc9-_qv4w');
+  expect(healthJson.sheets_status.pendataan_proker?.public_mirror_status).toBe('partial_23_programs');
 
   // GET /api/organisasi
   const orgRes = await request.get('/api/organisasi');
@@ -1124,6 +1132,428 @@ test('Regresi Cycle 2 /admin: inbox toolbar filter (#inboxStatusFilterBar, #inbo
   await page.getByRole('button', { name: 'Cek Aturan Bentrok' }).click();
   await expect(page.locator('#conflictCheckResult')).toContainText('DITOLAK');
   await expect(page.locator('#conflictCheckResult')).toHaveClass(/form-status-err/);
+
+  const cspViolations = await page.evaluate(() => window.__cspViolations || []);
+  expect(cspViolations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Publik v4: JSON-LD Organization, Organigram Arsitektural (#organisasi), Sorotan OPREC 2027, Transparansi (/api/dokumen & /api/kas), dan shortcut /', async ({ page, request }) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  // 1. JSON-LD Organization schema
+  const jsonLd = await page.evaluate(() => {
+    const raw = document.querySelector('script[type="application/ld+json"]')?.textContent || '';
+    return raw ? JSON.parse(raw) : null;
+  });
+  expect(jsonLd?.['@type']).toBe('Organization');
+  expect(jsonLd?.name).toBe('Kabinet Loka Eksplora');
+  expect(jsonLd?.alternateName).toBe('HIMAKOM FMIPA ULM');
+  expect(jsonLd?.email).toBe('mailto:lokaeksplora@gmail.com');
+  expect(jsonLd?.sameAs).toContain('https://instagram.com/lokaeksplora');
+
+  // Strictly 6 navigation links
+  const navHrefs = await page.locator('#siteNav .nav-link').evaluateAll((els) => els.map((a) => a.getAttribute('href')));
+  expect(navHrefs).toEqual(['#beranda', '#tentang', '#organisasi', '#proker', '#kalender', '#kontak']);
+
+  // 2. Architectural Organigram (#organisasi): DPO -> BPH -> 7 Departemen, zero PII/photos
+  const orgCheck = await page.evaluate(() => {
+    const dpo = document.querySelector('#orgContainer .org-tier-dpo');
+    const bph = document.querySelector('#orgContainer .org-tier-bph');
+    const depts = document.querySelector('#orgContainer .org-tier-depts');
+    const h4InsideButton = Array.from(document.querySelectorAll('#orgContainer h4')).some((h) => Boolean(h.closest('button')));
+    const imgCount = document.querySelectorAll('#organisasi img').length;
+    const text = document.getElementById('organisasi')?.textContent || '';
+    return {
+      orderOk: Boolean(
+        dpo &&
+        bph &&
+        depts &&
+        (dpo.compareDocumentPosition(bph) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (bph.compareDocumentPosition(depts) & Node.DOCUMENT_POSITION_FOLLOWING)
+      ),
+      h4InsideButton,
+      imgCount,
+      hasPiiPattern: new RegExp('2511016\\d{6}|chat\\.whatsapp\\.com|rahman' + '\\s*25', 'i').test(text)
+    };
+  });
+  expect(orgCheck).toEqual({
+    orderOk: true,
+    h4InsideButton: false,
+    imgCount: 0,
+    hasPiiPattern: false
+  });
+  await expect(page.locator('#orgContainer .org-tier-dpo')).toContainText('Bukan Lembaga Legislatif');
+  await expect(page.locator('#orgContainer .org-tier-bph')).toContainText('ICRC');
+  await expect(page.locator('#orgContainer .org-tier-bph')).toContainText('Kalender HIMAKOM');
+  await expect(page.locator('#orgContainer .dept-row')).toHaveCount(7);
+
+  // Expand first department node -> aria-expanded & heading hierarchy stay valid
+  const firstExpandBtn = page.locator('#orgContainer .dept-row').first().locator('.dept-expand-btn');
+  await expect(firstExpandBtn).toHaveAttribute('aria-expanded', 'false');
+  await firstExpandBtn.click();
+  await expect(firstExpandBtn).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#orgContainer .dept-row').first().locator('.dept-detail-panel')).toBeVisible();
+  await assertHeadingHierarchy(page, '/ (expanded organigram)');
+
+  // Filter-to-proker button jumps & filters #proker to HR (6)
+  await page.locator('#orgContainer .dept-row').first().locator('.dept-filter-proker-btn').click();
+  await expect(page.locator('#prokerList .proker-row')).toHaveCount(6);
+  await page.locator('[data-proker-unit="all"]').click();
+  await expect(page.locator('#prokerList .proker-row')).toHaveCount(41);
+
+  // 3. OPREC 2027 Spotlight (#oprecSpotlight)
+  await expect(page.locator('#oprecSpotlight')).toBeVisible();
+  await expect(page.locator('#oprecCountdown .countdown-num.tabular')).toHaveCount(4);
+  const cdText = await page.locator('#oprecCountdown').textContent();
+  expect(cdText).not.toContain('--');
+
+  const stages = page.locator('#oprecStageTimeline .oprec-stage-btn');
+  await expect(stages).toHaveCount(4);
+  for (const label of ['Gelombang 1', 'Gelombang 2', 'Wawancara', 'Pengumuman']) {
+    await expect(page.locator('#oprecStageTimeline')).toContainText(label);
+  }
+  await stages.first().click();
+  await expect(page.locator('#detailModal')).toBeVisible();
+  await expect(page.locator('#modalTitle')).toContainText('Open Recruitment');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailModal')).toBeHidden();
+
+  await expect(page.locator('#oprecDeptTabs .oprec-dept-tab')).toHaveCount(7);
+  await page.locator('#oprecDeptTabs .oprec-dept-tab', { hasText: 'PADI' }).click();
+  await expect(page.locator('#oprecDeptTabs .oprec-dept-tab', { hasText: 'PADI' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#oprecDeptCard')).toContainText('PADI');
+  await expect(page.locator('#oprecSpotlightAction')).toContainText('@lokaeksplora');
+
+  // 4. Transparansi Publik (#transparansi) + /api/dokumen & /api/kas contracts
+  const dokRes = await request.get('/api/dokumen');
+  expect(dokRes.status()).toBe(200);
+  const dokJson = await dokRes.json();
+  expect(dokJson.ok).toBe(true);
+  expect(dokJson.total).toBe(0);
+  expect(dokJson.documents).toEqual([]);
+  expect(typeof dokJson.empty_state_message).toBe('string');
+  expect((await request.post('/api/dokumen')).status()).toBe(405);
+
+  const kasRes = await request.get('/api/kas');
+  expect(kasRes.status()).toBe(200);
+  const kasJson = await kasRes.json();
+  expect(kasJson.ok).toBe(true);
+  expect(kasJson.total).toBe(0);
+  expect(kasJson.summaries).toEqual([]);
+  expect(typeof kasJson.empty_state_message).toBe('string');
+  expect((await request.post('/api/kas')).status()).toBe(405);
+
+  await expect(page.locator('#transparansi')).toBeVisible();
+  await expect(page.locator('#dokumenCountBadge')).toHaveText('0 dokumen');
+  await expect(page.locator('#kasCountBadge')).toHaveText('0 periode');
+  await expect(page.locator('#dokumenPublicList')).toContainText('Belum ada dokumen resmi');
+  await expect(page.locator('#kasPublicList')).toContainText('Belum ada ringkasan kas publik');
+
+  // 5. Keyboard '/' shortcut focuses #prokerSearch, ignores inside input & when modal open
+  await page.locator('#jumpOprecBtn').focus();
+  await page.keyboard.press('/');
+  await expect(page.locator('#prokerSearch')).toBeFocused();
+  await page.keyboard.type('Tech');
+  await page.keyboard.press('/');
+  await expect(page.locator('#prokerSearch')).toHaveValue('Tech/');
+  await page.locator('#prokerSearch').fill('');
+
+  await page.locator('#prokerList .proker-row').first().click();
+  await expect(page.locator('#detailModal')).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(page.locator('#detailModal')).toBeVisible();
+  await expect(page.locator('#prokerSearch')).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailModal')).toBeHidden();
+
+  const cspViolations = await page.evaluate(() => window.__cspViolations || []);
+  expect(cspViolations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Publik v4 Kalender Grid Bulanan (#calViewToggle), Mei empty state, Mobile 320px/390px Bottom Sheet, dan visual screenshots', async ({ page }) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  // Default timeline view shows 13 items
+  await expect(page.locator('[data-cal-view="timeline"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#calendarList .event-row')).toHaveCount(13);
+
+  // Switch to Grid Bulanan -> renders Sen..Min with custom-colored OPREC Gelombang 1 chip
+  await page.locator('[data-cal-view="grid"]').click();
+  await expect(page.locator('[data-cal-view="grid"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#calendarGridView')).toBeVisible();
+  await expect(page.locator('.cal-weekdays span')).toHaveText(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']);
+  await expect(page.locator('#calGridMonthTitle')).toHaveText('Januari 2027');
+
+  const oprecChipBg = await page
+    .locator('#calendarGridCells .cal-chip', { hasText: 'OPREC Gelombang 1' })
+    .first()
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(oprecChipBg).toBe('rgb(194, 65, 12)');
+  await assertHeadingHierarchy(page, '/ (calendar grid desktop)');
+
+  // Capture calendar grid desktop screenshot in Januari 2027
+  await page.locator('#kalender').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(SHOT_DIR, 'desktop-1440-calendar-grid.png'), fullPage: false });
+
+  // Navigate to March 2027 -> verify Opsi marker on OPSI MUKER
+  await page.locator('[data-month-key="3"]').click();
+  await expect(page.locator('#calGridMonthTitle')).toHaveText('Maret 2027');
+  await expect(page.locator('#calendarGridCells')).toContainText('Opsi');
+
+  // Filter Mei 2027 -> grid remains visible with honest empty-month notice
+  await page.locator('[data-month-key="5"]').click();
+  await expect(page.locator('#calGridMonthTitle')).toHaveText('Mei 2027');
+  await expect(page.locator('#calendarGridCells')).toBeVisible();
+  await expect(page.locator('#calendarGridEmptyNotice')).toBeVisible();
+  await expect(page.locator('#calendarGridEmptyTitle')).toContainText('Mei 2027');
+
+  await page.locator('#calendarGridResetBtn').click();
+  await expect(page.locator('#calGridMonthTitle')).toHaveText('Januari 2027');
+
+  // Clicking a chip opens #detailModal
+  await page.locator('#calendarGridCells .cal-chip').first().click();
+  await expect(page.locator('#detailModal')).toBeVisible();
+  await expect(page.locator('#modalKicker')).toContainText('KALENDER 2027');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailModal')).toBeHidden();
+
+  // Mobile 390x844: OPREC + Organigram screenshot, Grid tap targets & zero dead buttons, Bottom Sheet screenshot
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#orgContainer .dept-row').first().locator('.dept-expand-btn').click();
+  await page.locator('#organisasi').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(SHOT_DIR, 'mobile-390-oprec-organigram.png'), fullPage: false });
+
+  await page.locator('#kalender').scrollIntoViewIfNeeded();
+  const emptyCellButtons = await page.locator('#calendarGridCells .cal-cell-empty button').count();
+  expect(emptyCellButtons).toBe(0);
+  await assertMinTapTargets(page, '#calendarGridCells .cal-day-trigger', 'mobile-390 calendar day triggers');
+  const overflow390 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow390).toBeLessThanOrEqual(0);
+
+  // Select day 5 Jan 2027 -> #calendarGridDayDetail shows >= 44px .event-row -> click opens Bottom Sheet
+  await page.locator('#calendarGridCells .cal-day-trigger', { hasText: /^5$/ }).click();
+  await expect(page.locator('#calendarGridDayDetail')).toBeVisible();
+  await assertMinTapTargets(page, '#calendarGridDayDetail .event-row', 'mobile-390 grid day detail rows');
+
+  await page.locator('#calendarGridDayDetail .event-row').first().click();
+  await expect(page.locator('#detailModal')).toBeVisible();
+  await expect(page.locator('#modalSheetHandle')).toBeVisible();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(SHOT_DIR, 'mobile-390-bottom-sheet.png'), fullPage: false });
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detailModal')).toBeHidden();
+  const inertRestored = await page.evaluate(() => ({
+    header: document.getElementById('siteHeader')?.hasAttribute('inert') || false,
+    main: document.getElementById('main')?.hasAttribute('inert') || false,
+    footer: document.querySelector('.site-footer')?.hasAttribute('inert') || false
+  }));
+  expect(inertRestored).toEqual({ header: false, main: false, footer: false });
+
+  // Mobile 320x640: zero horizontal overflow in Grid mode + tap targets >= 44px
+  await page.setViewportSize({ width: 320, height: 640 });
+  await assertMinTapTargets(page, '#calendarGridCells .cal-day-trigger', 'mobile-320 calendar day triggers');
+  await assertMinTapTargets(page, '#calendarGridDayDetail .event-row', 'mobile-320 grid day detail rows');
+  const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow320).toBeLessThanOrEqual(0);
+
+  const cspViolations = await page.evaluate(() => window.__cspViolations || []);
+  expect(cspViolations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Admin v4 CRUD E2E: Kalender CRUD + 409 + cleanup, Proker Workflow, Absensi QR + RBAC isolation, SHEETS_STATUS_V4, dan 320px/390px Mobile-Native', async ({ page }) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto('/admin', { waitUntil: 'networkidle' });
+
+  // Login as superadmin_bph
+  await page.locator('#adminPassphrase').fill('loka-dev-2027');
+  await page.locator('#adminLoginSubmit').click();
+  await expect(page.locator('#adminAppSection')).toBeVisible();
+
+  // v3 panels remain immediately visible
+  for (const sel of [
+    '#adminKpiGrid',
+    '#inboxToolbar',
+    '#adminAspirasiList',
+    '#conflictCheckForm',
+    '#adminAuditList',
+    '#adminSyncPreviewBtn'
+  ]) {
+    await expect(page.locator(sel)).toBeVisible();
+  }
+
+  // SHEETS_STATUS_V4 metadata visible in #kalenderSheetsSummary & #adminSyncPreviewResult
+  await expect(page.locator('#kalenderSheetsSummary')).toContainText('Kalender HIMAKOM 2027');
+  await expect(page.locator('#kalenderSheetsSummary')).toContainText('template_2026_empty');
+  await expect(page.locator('#kalenderSheetsSummary')).toContainText('partial_23_programs');
+  await expect(page.locator('#kalenderSheetsSummary')).toContainText('401 Unauthorized');
+
+  await page.locator('#adminSyncPreviewBtn').click();
+  await expect(page.locator('#adminSyncPreviewResult')).toContainText('Status 3 Spreadsheet Terpisah');
+  await expect(page.locator('#adminSyncPreviewResult')).toContainText('template_2026_empty');
+  await expect(page.locator('#adminSyncPreviewResult')).toContainText('partial_23_programs');
+
+  // --- 1. Kalender 2027 CRUD + 409 conflict + cleanup ---
+  await page.locator('#calNamaKegiatan').fill('Workshop Uji E2E v4 2027');
+  await page.locator('#calNamaTampil').fill('Workshop E2E v4');
+  await page.locator('#calStart').fill('2027-07-05');
+  await page.locator('#calEnd').fill('2027-07-05');
+  await page.locator('#calKategori').selectOption('Program Kerja');
+  await page.locator('#calSaveBtn').click();
+
+  await expect(page.locator('#kalenderCrudFeedback')).toContainText('Workshop E2E v4');
+  await expect(page.locator('#kalenderCrudFeedback')).toContainText('berhasil ditambahkan');
+  await expect(page.locator('#adminKalenderList')).toContainText('Workshop E2E v4');
+
+  // Assert zero errors before intentional 409 hard conflict check
+  expect(errors).toEqual([]);
+
+  // Hard conflict 409 feedback on same date
+  await page.locator('#calNamaKegiatan').fill('Agenda Bentrok E2E v4');
+  await page.locator('#calNamaTampil').fill('Bentrok E2E v4');
+  await page.locator('#calStart').fill('2027-07-05');
+  await page.locator('#calEnd').fill('2027-07-05');
+  const [conflictRes] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/api/admin?resource=kalender') && r.request().method() === 'POST'),
+    page.locator('#calSaveBtn').click()
+  ]);
+  expect(conflictRes.status()).toBe(409);
+  await expect(page.locator('#kalenderCrudFeedback')).toContainText('Konflik 409');
+  await expect(page.locator('#kalenderCrudFeedback')).toHaveClass(/form-status-err/);
+  while (errors.length > 0 && errors[errors.length - 1].includes('status of 409')) {
+    errors.pop();
+  }
+
+  // Delete created event to keep PW_STORE_DIR clean at 13 events
+  const createdCard = page.locator('#adminKalenderList .admin-list-card', { hasText: 'Workshop E2E v4' }).first();
+  await createdCard.getByRole('button', { name: 'Hapus', exact: true }).click();
+  await createdCard.getByRole('button', { name: 'Konfirmasi Hapus', exact: true }).click();
+  await expect(page.locator('#adminKalenderList')).not.toContainText('Workshop E2E v4');
+
+  // --- 2. Attendance QR Creation, CSP-safe SVG <img>, Verify & Duplicate Check-In ---
+  await page.locator('#absensiTitle').fill('Rapat Pleno E2E QR');
+  await page.locator('#absensiCreateBtn').click();
+  await expect(page.locator('#absensiCreateFeedback')).toContainText('berhasil dibuat');
+
+  const qrCard = page.locator('#adminAbsensiList .admin-list-card', { hasText: 'Rapat Pleno E2E QR' }).first();
+  const qrImg = qrCard.locator('img.absensi-qr-img');
+  await expect(qrImg).toBeVisible();
+  const qrImgCheck = await qrImg.evaluate((img) => {
+    const src = img.getAttribute('src') || '';
+    const decoded = src.startsWith('data:image/svg+xml;utf8,')
+      ? decodeURIComponent(src.slice('data:image/svg+xml;utf8,'.length))
+      : src.startsWith('data:image/svg+xml;base64,')
+        ? atob(src.slice('data:image/svg+xml;base64,'.length))
+        : '';
+    return {
+      isDataSvg: src.startsWith('data:image/svg+xml'),
+      ok: Boolean(img.complete && img.naturalWidth > 0),
+      hasInlineStyleAttr: /\bstyle\s*=/i.test(decoded),
+      hasScript: /<script/i.test(decoded)
+    };
+  });
+  expect(qrImgCheck).toEqual({
+    isDataSvg: true,
+    ok: true,
+    hasInlineStyleAttr: false,
+    hasScript: false
+  });
+
+  await qrCard.getByRole('button', { name: 'Isi ke Verifikator' }).click();
+  await expect(page.locator('#absensiQrPayload')).toHaveValue(/^LOKA27-ABS:/);
+  await page.locator('#absensiVerifyBtn').click();
+  await expect(page.locator('#absensiVerifyFeedback')).toContainText('Kehadiran terverifikasi');
+
+  // Duplicate check-in
+  await page.locator('#absensiVerifyBtn').click();
+  await expect(page.locator('#absensiVerifyFeedback')).toContainText('Sudah tercatat hadir');
+
+  // --- 3. Proker Approval Workflow: kadep (PADI) -> sekum publish -> archive cleanup ---
+  await page.locator('#adminLogoutBtn').click();
+  await expect(page.locator('#adminLoginSection')).toBeVisible();
+  await page.locator('#adminRole').selectOption('kadep');
+  await page.locator('#adminUnit').selectOption('PADI');
+  await page.locator('#adminPassphrase').fill('loka-dev-2027');
+  await page.locator('#adminLoginSubmit').click();
+  await expect(page.locator('#adminAppSection')).toBeVisible();
+
+  await expect(page.locator('#prokerUnit')).toBeDisabled();
+  await expect(page.locator('#prokerUnit')).toHaveValue('PADI');
+  const kadepPubOptions = await page.locator('#prokerInitialPublishStatus option').evaluateAll((opts) => opts.map((o) => o.value));
+  expect(kadepPubOptions).toEqual(['draft', 'pending_review']);
+
+  const prokerName = `Riset E2E PADI ${Date.now()}`;
+  await page.locator('#prokerNama').fill(prokerName);
+  await page.locator('#prokerDeskripsi').fill('Deskripsi proker riset terapan PADI untuk uji alur persetujuan E2E.');
+  await page.locator('#prokerCreateBtn').click();
+  await expect(page.locator('#prokerCrudFeedback')).toContainText('draft');
+
+  const kadepProkerCard = page.locator('#adminProkerList .admin-list-card', { hasText: prokerName }).first();
+  await expect(kadepProkerCard).toBeVisible();
+  await expect(kadepProkerCard.getByRole('button', { name: 'Terbitkan' })).toHaveCount(0);
+  await kadepProkerCard.getByRole('button', { name: 'Ajukan Review' }).click();
+  await expect(page.locator('#prokerActionFeedback')).toContainText('pending_review');
+
+  // Staff role must NOT see qr_payload or absensi-qr-img
+  await page.locator('#adminLogoutBtn').click();
+  await page.locator('#adminRole').selectOption('staff');
+  await page.locator('#adminPassphrase').fill('loka-dev-2027');
+  await page.locator('#adminLoginSubmit').click();
+  await expect(page.locator('#adminAppSection')).toBeVisible();
+  await expect(page.locator('#adminAbsensiList .absensi-qr-img')).toHaveCount(0);
+  await expect(page.locator('#adminAbsensiList .absensi-payload-code')).toHaveCount(0);
+
+  // Sekum publishes pending_review -> published, then archives to keep 41 public proker count clean
+  await page.locator('#adminLogoutBtn').click();
+  await page.locator('#adminRole').selectOption('sekum');
+  await page.locator('#adminPassphrase').fill('loka-dev-2027');
+  await page.locator('#adminLoginSubmit').click();
+  await expect(page.locator('#adminAppSection')).toBeVisible();
+
+  const sekumProkerCard = page.locator('#adminProkerList .admin-list-card', { hasText: prokerName }).first();
+  await sekumProkerCard.getByRole('button', { name: 'Terbitkan' }).click();
+  await expect(page.locator('#prokerActionFeedback')).toContainText('published');
+
+  await page.locator('#adminProkerList .admin-list-card', { hasText: prokerName }).first().getByRole('button', { name: 'Arsipkan' }).click();
+  await expect(page.locator('#prokerActionFeedback')).toContainText('archived');
+
+  // --- 4. Mobile-Native /admin v4 checks at 390px and 320px ---
+  for (const vp of [
+    { name: '/admin v4 390px', width: 390, height: 844 },
+    { name: '/admin v4 320px', width: 320, height: 640 }
+  ]) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    const overflowInfo = await page.evaluate(() => {
+      const cw = document.documentElement.clientWidth;
+      const offenders = Array.from(document.querySelectorAll('body *'))
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.right > cw + 0.5;
+        })
+        .slice(0, 6)
+        .map((el) => ({
+          tag: el.tagName.toLowerCase(),
+          id: el.id || '',
+          cls: typeof el.className === 'string' ? el.className.slice(0, 48) : '',
+          right: Math.round(el.getBoundingClientRect().right)
+        }));
+      return { overflow: document.documentElement.scrollWidth - cw, offenders };
+    });
+    expect(
+      overflowInfo.overflow,
+      `Overflow horizontal pada ${vp.name}: ${JSON.stringify(overflowInfo.offenders)}`
+    ).toBeLessThanOrEqual(0);
+    await assertMinInputFontSize(page, vp.name);
+    await assertMinTapTargets(page, '#prokerCreateBtn, #absensiVerifyBtn', `${vp.name} buttons`);
+  }
 
   const cspViolations = await page.evaluate(() => window.__cspViolations || []);
   expect(cspViolations).toEqual([]);

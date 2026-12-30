@@ -1,0 +1,437 @@
+/* ==========================================================================
+   KABINET LOKA EKSPLORA 2027 - PORTAL PENGURUS (/admin) v4 CRUD STYLES
+   Design System: Atlas Kampus x Swiss Modernism 2.0
+   Zero AI Slop: No glow, no glass blur, explicit transitions, >=44px targets.
+   ========================================================================== */
+
+.admin-jump-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.admin-jump-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform var(--t-press), background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+.admin-jump-link:active {
+  transform: scale(0.98);
+}
+
+.admin-v4-section {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-v4-section > *,
+.admin-split-grid > *,
+.absensi-top-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-v4-section .stack-sm,
+.admin-v4-section .stack-md,
+.admin-v4-section .stack-xs,
+.admin-v4-section .field {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-v4-section input:not([type="checkbox"]),
+.admin-v4-section select:not(.admin-inline-select),
+.admin-v4-section textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-inline-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-section-subhead {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.admin-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+
+.admin-subpanel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-subpanel > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-subpanel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.admin-sheets-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  min-width: 0;
+}
+
+.admin-sheets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-sheet-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.admin-sheet-card strong {
+  font-size: 0.88rem;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+
+.admin-sheet-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-sheet-badges .status-pill {
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+}
+
+.admin-crud-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.admin-crud-toolbar .field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.admin-crud-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-list-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  padding: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-list-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-list-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.admin-list-card-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+}
+
+.admin-list-card-title strong {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+
+.admin-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.admin-card-meta {
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.admin-card-desc {
+  font-size: 0.9rem;
+  color: var(--ink-body);
+  overflow-wrap: anywhere;
+}
+
+.admin-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.admin-inline-select {
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-strong);
+  font-size: 1rem;
+}
+
+.admin-checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+
+.admin-checkbox-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.admin-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.btn-danger-quiet {
+  background-color: var(--err-bg);
+  border-color: #fca5a5;
+  color: var(--err-ink);
+}
+
+.admin-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.absensi-top-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.absensi-qr-block {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.absensi-qr-frame {
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  flex: 0 1 auto;
+  width: min(186px, 100%);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.absensi-qr-img {
+  display: block;
+  width: 100%;
+  max-width: 168px;
+  height: auto;
+  margin-inline: auto;
+  image-rendering: pixelated;
+}
+
+.absensi-qr-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.absensi-payload-code {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.absensi-checkin-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  font-size: 0.88rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-inline-note {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.admin-conflict-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 960px) {
+  .admin-split-grid,
+  .absensi-top-grid,
+  .admin-sheets-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-subpanel,
+  .admin-list-card {
+    padding: 12px;
+  }
+
+  .absensi-qr-block {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .absensi-qr-info {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .admin-jump-link:hover {
+    background: var(--bg-subtle);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-danger-quiet:hover {
+    background-color: #fecaca;
+    border-color: #f87171;
+    color: var(--err-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-jump-link {
+    transition-duration: 0.01ms !important;
+  }
+
+  .admin-jump-link:active {
+    transform: none;
+  }
+}

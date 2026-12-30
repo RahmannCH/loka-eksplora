@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluateConflicts, filterPublicEvents, isValidIsoDate } from '../lib/calendar-logic.mjs';
+import { SHEETS_STATUS_V4 } from '../lib/storage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [];
@@ -18,8 +19,22 @@ const RE_GMAIL = new RegExp('[a-z0-9._%+-]+@gmail' + '\\.com', 'gi');
 const RE_TYPO_IMAGINE = new RegExp('Imagene' + '\\s+Week', 'i');
 const RE_TYPO_HTC = new RegExp('\\bHima\\s+Tech' + '\\s+Club\\b', 'i');
 const RE_GBHO_TAHAP6 = new RegExp('(?:gb' + 'ho\\s*tahap\\s*6|tahap\\s*6[^\\n]{0,40}2027[^\\n]{0,40}(?:unratified|belum\\s*disahkan|draf))', 'i');
+const RE_SECRET_TOKEN = new RegExp('(?:sb_' + 'secret_[A-Za-z0-9_-]{12,}|eyJhbGciOi[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})');
 
 const V1_EM_DASH_BACKTICK_EXEMPT = new Set(['docs/DESIGN_v1_2026-12-30.md']);
+
+const REQUIRED_V4_FILES = [
+  'js/spring.mjs',
+  'lib/qr-svg.mjs',
+  'api/dokumen.js',
+  'api/kas.js',
+  'css/admin.css',
+  'supabase/schema_v4_2026-12-30.sql',
+  'supabase/seed_2027_2026-12-30.sql',
+  'docs/AUDIT_REVISI_v4_2026-12-30.md',
+  'docs/BACKEND_FULLSTACK_BRIEF_v4_2026-12-30.md',
+  'docs/DESIGN_v4_2026-12-30.md'
+];
 
 const SCAN_DIRS = ['api', 'lib', 'scripts', 'tests', 'css', 'js', 'admin', 'supabase', 'docs', 'data'];
 const SCAN_ROOT_FILES = ['index.html', '404.html', 'README.md', 'manifest.json', 'vercel.json', 'playwright.config.mjs'];
@@ -102,6 +117,9 @@ async function scanTextFile(relPath) {
   }
   if (RE_GBHO_TAHAP6.test(txt)) {
     errors.push(`[ATURAN-TAHAP6] Ditemukan frasa draf aturan tahap enam yang belum disahkan di ${relPath}`);
+  }
+  if (RE_SECRET_TOKEN.test(txt)) {
+    errors.push(`[SECRET-LEAK] Ditemukan token rahasia atau JWT tersemat di ${relPath}`);
   }
 }
 
@@ -196,6 +214,15 @@ const filesToScan = [...SCAN_ROOT_FILES];
 for (const dir of SCAN_DIRS) {
   await collectFiles(dir, filesToScan);
 }
+const scannedSet = new Set(filesToScan);
+for (const reqFile of REQUIRED_V4_FILES) {
+  if (!existsSync(path.join(ROOT, reqFile))) {
+    errors.push(`[V4-FILE] Berkas wajib v4 tidak ditemukan: ${reqFile}`);
+  } else if (!scannedSet.has(reqFile)) {
+    filesToScan.push(reqFile);
+    scannedSet.add(reqFile);
+  }
+}
 for (const file of filesToScan) {
   await scanTextFile(file);
 }
@@ -241,6 +268,61 @@ for (const sqlRel of v3SqlFiles) {
       errors.push(`[SQL-V3] ${sqlRel} belum memuat definisi wajib v3: ${requiredSymbol}`);
     }
   }
+}
+
+// If schema_v4_*.sql is present, verify v4 additive migration & 3-sheet mirror symbols
+const v4SqlFiles = filesToScan.filter((f) => /^supabase\/schema_v4_.*\.sql$/i.test(f));
+if (v4SqlFiles.length === 0) {
+  errors.push('[SQL-V4] Berkas migrasi supabase/schema_v4_*.sql tidak ditemukan.');
+}
+for (const sqlRel of v4SqlFiles) {
+  const sqlTxt = await readFile(path.join(ROOT, sqlRel), 'utf-8');
+  for (const requiredSymbol of [
+    'public_mirror_id',
+    'public_mirror_format',
+    'public_mirror_status',
+    'public_mirror_http_status',
+    'public_mirror_notes',
+    'template_2026_empty',
+    'partial_23_programs',
+    'pending_401_unauthorized'
+  ]) {
+    if (!sqlTxt.includes(requiredSymbol)) {
+      errors.push(`[SQL-V4] ${sqlRel} belum memuat definisi wajib v4: ${requiredSymbol}`);
+    }
+  }
+}
+
+// Verify SHEETS_STATUS_V4 3-sheet metadata consistency
+if (
+  !SHEETS_STATUS_V4 ||
+  SHEETS_STATUS_V4.kalender_2027?.sheet_id !== '1M0x-eWZWzLc1fiyfsQVz2tPiPi3q7M0admCrD_sVY7E' ||
+  SHEETS_STATUS_V4.kalender_2027?.access_status !== 'public_ok' ||
+  SHEETS_STATUS_V4.kalender_2027?.http_status !== 200
+) {
+  errors.push('[SHEETS-V4] Metadata kalender_2027 pada SHEETS_STATUS_V4 tidak konsisten.');
+}
+if (
+  SHEETS_STATUS_V4?.organigram?.sheet_id !== '1_qfAhE3zbUNXIqi3OupS7NAqPa7tfeA7LGR029AQpG4' ||
+  SHEETS_STATUS_V4?.organigram?.access_status !== 'pending_401_unauthorized' ||
+  SHEETS_STATUS_V4?.organigram?.http_status !== 401 ||
+  SHEETS_STATUS_V4?.organigram?.public_mirror_id !== '1IUpL8LNb6GH2TpMBUhS3Iy_x7zhME770' ||
+  SHEETS_STATUS_V4?.organigram?.public_mirror_format !== 'xlsx' ||
+  SHEETS_STATUS_V4?.organigram?.public_mirror_status !== 'template_2026_empty' ||
+  SHEETS_STATUS_V4?.organigram?.public_mirror_http_status !== 200
+) {
+  errors.push('[SHEETS-V4] Metadata organigram pada SHEETS_STATUS_V4 tidak konsisten.');
+}
+if (
+  SHEETS_STATUS_V4?.pendataan_proker?.sheet_id !== '1lBo3AOS3E1AR8tTb-bp3YR8RJ-goAqR27GHl9hXZgTE' ||
+  SHEETS_STATUS_V4?.pendataan_proker?.access_status !== 'pending_401_unauthorized' ||
+  SHEETS_STATUS_V4?.pendataan_proker?.http_status !== 401 ||
+  SHEETS_STATUS_V4?.pendataan_proker?.public_mirror_id !== '1L7cdJcngTkp5eFtFbIOFWpagc9-_qv4w' ||
+  SHEETS_STATUS_V4?.pendataan_proker?.public_mirror_format !== 'xlsx' ||
+  SHEETS_STATUS_V4?.pendataan_proker?.public_mirror_status !== 'partial_23_programs' ||
+  SHEETS_STATUS_V4?.pendataan_proker?.public_mirror_http_status !== 200
+) {
+  errors.push('[SHEETS-V4] Metadata pendataan_proker pada SHEETS_STATUS_V4 tidak konsisten.');
 }
 
 // Verify no .local-*-store.json or .local-revoked-tokens.json files are tracked in git

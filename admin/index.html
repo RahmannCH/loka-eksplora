@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
   <script type="module" src="/js/admin.js"></script>
 </head>
 <body class="admin-body">
@@ -106,13 +107,22 @@
         </div>
       </div>
 
+      <nav class="admin-jump-nav" aria-label="Lompat cepat modul portal">
+        <a class="admin-jump-link" href="#adminInboxPanel">Aspirasi</a>
+        <a class="admin-jump-link" href="#adminCheckerPanel">Uji Bentrok</a>
+        <a class="admin-jump-link" href="#adminKalenderSection">Kalender 2027</a>
+        <a class="admin-jump-link" href="#adminProkerSection">Persetujuan Proker</a>
+        <a class="admin-jump-link" href="#adminAbsensiSection">Absensi QR</a>
+        <a class="admin-jump-link" href="#adminAuditPanel">Audit Log</a>
+      </nav>
+
       <div id="adminSyncPreviewResult" class="panel sync-preview-panel" hidden aria-live="polite"></div>
 
       <div class="admin-kpi-grid" id="adminKpiGrid"></div>
 
       <div class="admin-grid">
         <!-- ASPIRASI INBOX -->
-        <section class="panel" aria-labelledby="inboxTitle">
+        <section id="adminInboxPanel" class="panel" aria-labelledby="inboxTitle">
           <div class="panel-head">
             <h2 id="inboxTitle">Kotak Masuk Aspirasi</h2>
             <span class="muted-text" id="inboxCount">0 pesan</span>
@@ -152,7 +162,7 @@
         </section>
 
         <!-- CONFLICT CHECKER -->
-        <section class="panel" aria-labelledby="checkerTitle">
+        <section id="adminCheckerPanel" class="panel" aria-labelledby="checkerTitle">
           <div class="panel-head">
             <h2 id="checkerTitle">Uji Bentrok Kalender 2027</h2>
           </div>
@@ -208,8 +218,363 @@
         </section>
       </div>
 
+      <!-- KALENDER 2027 CRUD -->
+      <section id="adminKalenderSection" class="panel admin-v4-section" aria-labelledby="kalenderCrudTitle">
+        <div class="panel-head">
+          <div>
+            <p class="kicker-plain">MANAJEMEN AGENDA WITA</p>
+            <h2 id="kalenderCrudTitle">Kelola Kalender 2027</h2>
+          </div>
+          <span class="muted-text" id="kalenderCrudCount">Memuat agenda...</span>
+        </div>
+
+        <div id="kalenderSheetsSummary" class="admin-sheets-strip" aria-live="polite"></div>
+
+        <p id="kalenderReadOnlyNotice" class="admin-rbac-notice" hidden>
+          Peran kamu hanya dapat melihat daftar Kalender 2027. Penambahan, perubahan, status, dan penghapusan agenda hanya dibuka untuk BPH Inti dan ICRC.
+        </p>
+
+        <div class="admin-split-grid">
+          <div id="kalenderFormPanel" class="admin-subpanel">
+            <div class="admin-subpanel-head">
+              <h3 id="calFormModeHeading" class="admin-section-subhead">Tambah Agenda Kalender 2027</h3>
+              <button id="calCancelEditBtn" type="button" class="btn btn-quiet btn-sm" hidden>Batal Edit</button>
+            </div>
+            <form id="kalenderCrudForm" class="stack-sm" novalidate>
+              <input id="calEditId" type="hidden" value="">
+              <div class="field">
+                <label for="calNamaKegiatan">Nama Lengkap Kegiatan</label>
+                <input id="calNamaKegiatan" type="text" maxlength="160" placeholder="Misal: Pelatihan Dasar Organisasi 2027" required>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="calNamaTampil">Nama Tampil Ringkas (Maks 40)</label>
+                  <input id="calNamaTampil" type="text" maxlength="40" placeholder="Misal: PDO HIMAKOM 2027" required>
+                </div>
+                <div class="field">
+                  <label for="calKategori">Kategori</label>
+                  <select id="calKategori">
+                    <option value="Rekrutmen">Rekrutmen</option>
+                    <option value="Rapat dan Sidang">Rapat dan Sidang</option>
+                    <option value="Program Kerja" selected>Program Kerja</option>
+                    <option value="Kaderisasi">Kaderisasi</option>
+                    <option value="PEMIRA">PEMIRA</option>
+                    <option value="HIMAKOM Day dan Peringatan">HIMAKOM Day dan Peringatan</option>
+                    <option value="Akademik dan Akreditasi">Akademik dan Akreditasi</option>
+                    <option value="Sosial dan Pengabdian">Sosial dan Pengabdian</option>
+                    <option value="BEM dan DPM">BEM dan DPM</option>
+                    <option value="Keuangan dan Laporan">Keuangan dan Laporan</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="calStart">Tanggal Mulai (2027)</label>
+                  <input id="calStart" type="date" min="2027-01-01" max="2027-12-31" value="2027-05-15" required>
+                </div>
+                <div class="field">
+                  <label for="calEnd">Tanggal Selesai (2027)</label>
+                  <input id="calEnd" type="date" min="2027-01-01" max="2027-12-31" value="2027-05-15" required>
+                </div>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="calJenis">Jenis Kegiatan</label>
+                  <select id="calJenis">
+                    <option value="Kegiatan Utama">Kegiatan Utama</option>
+                    <option value="Rutin / Sampingan">Rutin / Sampingan</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="calCertainty">Kepastian Tanggal</label>
+                  <select id="calCertainty">
+                    <option value="Pasti">Pasti</option>
+                    <option value="Opsi Kemungkinan">Opsi Kemungkinan</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="calStatus">Status Agenda</label>
+                  <select id="calStatus">
+                    <option value="Rencana">Rencana</option>
+                    <option value="Ditunda">Ditunda</option>
+                    <option value="Batal">Batal</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="calWarna">Warna Label</label>
+                  <select id="calWarna">
+                    <option value="Ikut Kategori">Ikut Kategori</option>
+                    <option value="Oranye">Oranye</option>
+                    <option value="Ungu">Ungu</option>
+                    <option value="Biru Navy">Biru Navy</option>
+                    <option value="Biru Terang">Biru Terang</option>
+                    <option value="Cokelat">Cokelat</option>
+                    <option value="Kuning">Kuning</option>
+                    <option value="Merah">Merah</option>
+                    <option value="Hijau">Hijau</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="calGroupOpsi">Grup Opsi (Opsional)</label>
+                  <input id="calGroupOpsi" type="text" maxlength="40" placeholder="Misal: muker-2027">
+                </div>
+                <div class="field">
+                  <label for="calPic">Penanggung Jawab Publik (Opsional)</label>
+                  <input id="calPic" type="text" maxlength="120" placeholder="Misal: Departemen PSDM">
+                </div>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="calLokasi">Lokasi (Opsional)</label>
+                  <input id="calLokasi" type="text" maxlength="120" placeholder="Misal: Banjarbaru / Daring">
+                </div>
+                <div class="field">
+                  <label for="calJam">Jam WITA (Opsional)</label>
+                  <input id="calJam" type="text" maxlength="60" placeholder="Misal: 09.00 - 12.00 WITA">
+                </div>
+              </div>
+              <div class="field">
+                <label for="calTautan">Tautan Pendaftaran https:// (Opsional)</label>
+                <input id="calTautan" type="url" inputmode="url" placeholder="https://...">
+              </div>
+              <div class="field">
+                <label for="calDeskripsi">Deskripsi Ringkas (Opsional)</label>
+                <textarea id="calDeskripsi" maxlength="600" placeholder="Ringkasan agenda untuk kalender 2027..."></textarea>
+              </div>
+              <label class="admin-checkbox-row" for="calTampilPublik">
+                <input id="calTampilPublik" type="checkbox" checked>
+                <span>Tampilkan ke publik (bila berstatus Rencana atau Ditunda)</span>
+              </label>
+              <div class="admin-form-actions">
+                <button id="calCheckDraftBtn" type="button" class="btn btn-quiet btn-sm">Cek Bentrok 4 Aturan</button>
+                <button id="calSaveBtn" type="submit" class="btn btn-primary btn-sm">Simpan Agenda</button>
+              </div>
+              <div id="kalenderCrudFeedback" class="notice-box" hidden aria-live="polite"></div>
+            </form>
+          </div>
+
+          <div id="kalenderListPanel" class="admin-subpanel">
+            <div class="admin-subpanel-head">
+              <h3 class="admin-section-subhead">Daftar Agenda Kalender 2027</h3>
+            </div>
+            <div class="admin-crud-toolbar">
+              <div class="field">
+                <label for="calSearchInput" class="sr-only">Cari agenda kalender 2027</label>
+                <input id="calSearchInput" type="search" enterkeyhint="search" placeholder="Cari nama agenda atau kategori..." autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="calFilterStatus" class="sr-only">Saring status agenda kalender</label>
+                <select id="calFilterStatus">
+                  <option value="all">Semua Status</option>
+                  <option value="Rencana">Rencana</option>
+                  <option value="Ditunda">Ditunda</option>
+                  <option value="Batal">Batal</option>
+                </select>
+              </div>
+            </div>
+            <div id="adminKalenderList" class="admin-crud-list" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROKER APPROVAL WORKFLOW -->
+      <section id="adminProkerSection" class="panel admin-v4-section" aria-labelledby="prokerCrudTitle">
+        <div class="panel-head">
+          <div>
+            <p class="kicker-plain">ALUR REDAKSI PROGRAM KERJA</p>
+            <h2 id="prokerCrudTitle">Alur Persetujuan Program Kerja</h2>
+          </div>
+          <span class="muted-text" id="prokerCountBadge">Memuat program kerja...</span>
+        </div>
+
+        <p id="prokerReadOnlyNotice" class="admin-rbac-notice" hidden>
+          Peran kamu hanya dapat meninjau daftar program kerja beserta status publikasinya.
+        </p>
+        <p id="prokerKadepNotice" class="admin-rbac-notice" hidden>
+          Sebagai Kepala Departemen, kamu bisa membuat dan mengajukan draf proker untuk unit kamu sendiri (draft / pending_review). Penerbitan dan pengarsipan dilakukan oleh BPH Inti, ICRC, atau Sekretaris Umum.
+        </p>
+
+        <div class="admin-split-grid">
+          <div id="prokerFormPanel" class="admin-subpanel">
+            <h3 class="admin-section-subhead">Buat Draf Program Kerja</h3>
+            <form id="prokerCreateForm" class="stack-sm" novalidate>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="prokerUnit">Unit Pelaksana</label>
+                  <select id="prokerUnit">
+                    <option value="BPH">BPH (Badan Pengurus Harian)</option>
+                    <option value="HR">HR (Hubungan dan Relasi)</option>
+                    <option value="PSDM">PSDM (Pengembangan SDM)</option>
+                    <option value="ORSE">ORSE (Olahraga dan Seni)</option>
+                    <option value="SOSMA">SOSMA (Sosial Masyarakat)</option>
+                    <option value="KOMINFO">KOMINFO (Komunikasi dan Informasi)</option>
+                    <option value="HARMONI">HARMONI (Hari dan Momen Inspiratif)</option>
+                    <option value="PADI">PADI (Pengembangan Akademik &amp; Teknologi)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="prokerScheduleStatus">Status Jadwal</label>
+                  <select id="prokerScheduleStatus">
+                    <option value="Terjadwal">Terjadwal</option>
+                    <option value="Opsi Tanggal">Opsi Tanggal</option>
+                    <option value="Sepanjang 2027">Sepanjang 2027</option>
+                    <option value="Belum Dijadwalkan" selected>Belum Dijadwalkan</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="prokerNama">Nama Program Kerja</label>
+                <input id="prokerNama" type="text" maxlength="140" placeholder="Misal: Kelas Riset Terbuka HIMAKOM" required>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="prokerTanggalRingkas">Ringkasan Jadwal (Opsional)</label>
+                  <input id="prokerTanggalRingkas" type="text" maxlength="100" placeholder="Misal: Agustus 2027 (tentatif)">
+                </div>
+                <div class="field">
+                  <label for="prokerInitialPublishStatus">Status Awal</label>
+                  <select id="prokerInitialPublishStatus">
+                    <option value="draft">draft</option>
+                    <option value="pending_review">pending_review</option>
+                    <option value="published">published</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="prokerDeskripsi">Deskripsi Program Kerja (Min 10 karakter)</label>
+                <textarea id="prokerDeskripsi" maxlength="600" placeholder="Jelaskan tujuan, sasaran, dan bentuk kegiatan program kerja..." required></textarea>
+              </div>
+              <button id="prokerCreateBtn" type="submit" class="btn btn-primary btn-sm">Simpan Draf Proker</button>
+              <div id="prokerCrudFeedback" class="notice-box" hidden aria-live="polite"></div>
+            </form>
+          </div>
+
+          <div id="prokerListPanel" class="admin-subpanel">
+            <h3 class="admin-section-subhead">Daftar &amp; Status Persetujuan Proker</h3>
+            <div class="admin-filter-pills" id="prokerPublishStatusBar" aria-label="Saring status publikasi proker">
+              <button type="button" class="filter-btn is-active" data-proker-pub-status="all" aria-pressed="true">Semua</button>
+              <button type="button" class="filter-btn" data-proker-pub-status="draft" aria-pressed="false">draft</button>
+              <button type="button" class="filter-btn" data-proker-pub-status="pending_review" aria-pressed="false">pending_review</button>
+              <button type="button" class="filter-btn" data-proker-pub-status="published" aria-pressed="false">published</button>
+              <button type="button" class="filter-btn" data-proker-pub-status="archived" aria-pressed="false">archived</button>
+            </div>
+            <div class="admin-crud-toolbar">
+              <div class="field">
+                <label for="prokerCrudSearch" class="sr-only">Cari program kerja</label>
+                <input id="prokerCrudSearch" type="search" enterkeyhint="search" placeholder="Cari nama atau deskripsi proker..." autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="prokerUnitFilter" class="sr-only">Saring unit program kerja</label>
+                <select id="prokerUnitFilter">
+                  <option value="all">Semua Unit</option>
+                  <option value="BPH">BPH</option>
+                  <option value="HR">HR</option>
+                  <option value="PSDM">PSDM</option>
+                  <option value="ORSE">ORSE</option>
+                  <option value="SOSMA">SOSMA</option>
+                  <option value="KOMINFO">KOMINFO</option>
+                  <option value="HARMONI">HARMONI</option>
+                  <option value="PADI">PADI</option>
+                </select>
+              </div>
+            </div>
+            <div id="prokerActionFeedback" class="notice-box" hidden aria-live="polite"></div>
+            <div id="adminProkerList" class="admin-crud-list" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ATTENDANCE QR SESSIONS & VERIFIER -->
+      <section id="adminAbsensiSection" class="panel admin-v4-section" aria-labelledby="absensiCrudTitle">
+        <div class="panel-head">
+          <div>
+            <p class="kicker-plain">PRESENSI INTERNAL PENGURUS</p>
+            <h2 id="absensiCrudTitle">Sesi &amp; Verifikator Absensi QR</h2>
+          </div>
+          <span class="muted-text" id="absensiSessionCount">Memuat sesi...</span>
+        </div>
+
+        <p id="absensiReadOnlyCreateNotice" class="admin-rbac-notice" hidden>
+          Peran kamu dapat memverifikasi kehadiran menggunakan payload QR dari panitia. Pembuatan sesi QR baru khusus untuk BPH Inti, ICRC, Sekretaris Umum, dan Kepala Departemen.
+        </p>
+
+        <div class="absensi-top-grid">
+          <div id="absensiCreatePanel" class="admin-subpanel">
+            <h3 class="admin-section-subhead">Buat Sesi Absensi QR</h3>
+            <form id="absensiCreateForm" class="stack-sm" novalidate>
+              <div class="field">
+                <label for="absensiTitle">Judul Sesi / Rapat</label>
+                <input id="absensiTitle" type="text" maxlength="120" placeholder="Misal: Rapat Pleno Kabinet Loka Eksplora" required>
+              </div>
+              <div class="field">
+                <label for="absensiUnit">Unit Penyelenggara</label>
+                <select id="absensiUnit">
+                  <option value="">Umum / Lintas Unit</option>
+                  <option value="BPH">BPH</option>
+                  <option value="HR">HR</option>
+                  <option value="PSDM">PSDM</option>
+                  <option value="ORSE">ORSE</option>
+                  <option value="SOSMA">SOSMA</option>
+                  <option value="KOMINFO">KOMINFO</option>
+                  <option value="HARMONI">HARMONI</option>
+                  <option value="PADI">PADI</option>
+                </select>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="absensiStartsAt">Mulai (Timestamp ISO)</label>
+                  <input id="absensiStartsAt" type="text" autocomplete="off" required>
+                </div>
+                <div class="field">
+                  <label for="absensiExpiresAt">Berakhir (Timestamp ISO)</label>
+                  <input id="absensiExpiresAt" type="text" autocomplete="off" required>
+                </div>
+              </div>
+              <p class="admin-inline-note">Gunakan format ISO (contoh 2027-01-10T09:00:00+08:00). Nilai awal otomatis disetel aktif saat ini.</p>
+              <button id="absensiCreateBtn" type="submit" class="btn btn-primary btn-sm">Buat Sesi QR</button>
+              <div id="absensiCreateFeedback" class="notice-box" hidden aria-live="polite"></div>
+            </form>
+          </div>
+
+          <div id="absensiVerifyPanel" class="admin-subpanel">
+            <h3 class="admin-section-subhead">Verifikasi / Check-In QR Absensi</h3>
+            <form id="absensiVerifyForm" class="stack-sm" novalidate>
+              <div class="field">
+                <label for="absensiQrPayload">Payload QR Absensi</label>
+                <input id="absensiQrPayload" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="LOKA27-ABS:<id-sesi>:<token-hex>" required>
+              </div>
+              <p class="admin-inline-note">Tempel payload dari pemindaian QR atau klik Isi ke Verifikator pada sesi yang berwenang.</p>
+              <button id="absensiVerifyBtn" type="submit" class="btn btn-primary btn-sm">Verifikasi &amp; Catat Kehadiran</button>
+              <div id="absensiVerifyFeedback" class="notice-box" hidden aria-live="polite"></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="admin-split-grid">
+          <div class="admin-subpanel">
+            <div class="admin-subpanel-head">
+              <h3 class="admin-section-subhead">Daftar Sesi Absensi</h3>
+            </div>
+            <div id="adminAbsensiList" class="admin-crud-list" aria-live="polite"></div>
+          </div>
+
+          <div class="admin-subpanel">
+            <div class="admin-subpanel-head">
+              <h3 class="admin-section-subhead">Riwayat Check-In Terbaru</h3>
+              <span class="muted-xs" id="absensiCheckinCount">0 catatan</span>
+            </div>
+            <div id="adminAbsensiCheckins" class="admin-crud-list" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- AUDIT LOG -->
-      <section class="panel admin-audit-panel" aria-labelledby="auditTitle">
+      <section id="adminAuditPanel" class="panel admin-v4-section admin-audit-panel" aria-labelledby="auditTitle">
         <div class="panel-head">
           <h2 id="auditTitle">Audit Log Terbaru</h2>
           <span class="muted-text">Tercatat otomatis pada setiap perubahan status</span>

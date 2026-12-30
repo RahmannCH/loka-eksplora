@@ -141,7 +141,10 @@ const server = createServer(async (req, res) => {
       return;
     }
     try {
-      if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
+      if (!res.hasHeader('Cache-Control')) {
+        res.setHeader('Cache-Control', 'no-store');
+      }
+      if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT' || req.method === 'DELETE') {
         req.body = await readBody(req);
       }
       const mod = await import(pathToFileURL(handlerPath).href);

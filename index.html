@@ -29,6 +29,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "Kabinet Loka Eksplora",
+      "alternateName": "HIMAKOM FMIPA ULM",
+      "url": "https://loka-eksplora.vercel.app/",
+      "logo": "https://loka-eksplora.vercel.app/assets/logo-loka-badge.webp",
+      "email": "mailto:lokaeksplora@gmail.com",
+      "sameAs": [
+        "https://instagram.com/lokaeksplora"
+      ],
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Banjarbaru",
+        "addressRegion": "Kalimantan Selatan",
+        "addressCountry": "ID"
+      }
+    }
+  </script>
   <script type="module" src="/js/app.js"></script>
 </head>
 <body>
@@ -219,7 +239,10 @@
         <div class="proker-controls">
           <div class="search-row">
             <label for="prokerSearch" class="sr-only">Cari program kerja</label>
-            <input id="prokerSearch" class="search-input" type="search" enterkeyhint="search" placeholder="Cari program kerja (contoh: Tech Club, Imagine Week, LKMM)..." autocomplete="off">
+            <div class="search-input-wrap">
+              <input id="prokerSearch" class="search-input" type="search" enterkeyhint="search" aria-keyshortcuts="/" placeholder="Cari program kerja (contoh: Tech Club, Imagine Week, LKMM)..." autocomplete="off">
+              <span class="search-kbd-hint" aria-hidden="true">Tekan <kbd>/</kbd></span>
+            </div>
           </div>
           <div class="filter-bar" id="prokerFilterBar" aria-label="Saring program kerja berdasarkan unit atau departemen">
             <button type="button" class="filter-btn is-active" data-proker-unit="all" aria-pressed="true">Semua (41)</button>
@@ -257,8 +280,62 @@
           <span class="status-pill status-neutral tabular" id="kalenderCounter" aria-live="polite">Memuat agenda...</span>
         </div>
 
+        <section class="oprec-spotlight" id="oprecSpotlight" aria-labelledby="oprecSpotlightTitle">
+          <div class="oprec-spotlight-top">
+            <div class="oprec-spotlight-intro">
+              <p class="kicker-plain">Sorotan Rekrutmen 2027</p>
+              <h3 id="oprecSpotlightTitle">Open Recruitment Pengurus HIMAKOM 2027</h3>
+              <p class="muted-text" id="oprecPhaseNote">Hitung mundur menuju pembukaan Gelombang 1 pada 5 Januari 2027 (00:00 WITA).</p>
+            </div>
+            <div class="oprec-countdown" id="oprecCountdown" aria-live="off">
+              <div class="countdown-cell">
+                <span class="countdown-num tabular" id="oprecCdDays">--</span>
+                <span class="countdown-label">Hari</span>
+              </div>
+              <div class="countdown-cell">
+                <span class="countdown-num tabular" id="oprecCdHours">--</span>
+                <span class="countdown-label">Jam</span>
+              </div>
+              <div class="countdown-cell">
+                <span class="countdown-num tabular" id="oprecCdMinutes">--</span>
+                <span class="countdown-label">Menit</span>
+              </div>
+              <div class="countdown-cell">
+                <span class="countdown-num tabular" id="oprecCdSeconds">--</span>
+                <span class="countdown-label">Detik</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="oprec-spotlight-grid">
+            <div class="oprec-stages-panel">
+              <h4>Linimasa 4 Tahap Seleksi (WITA)</h4>
+              <div class="oprec-stages" id="oprecStageTimeline" role="group" aria-label="Tahapan Open Recruitment 2027"></div>
+            </div>
+
+            <div class="oprec-dept-panel">
+              <h4>Penjelajah 7 Departemen</h4>
+              <div class="oprec-dept-tabs" id="oprecDeptTabs" role="group" aria-label="Pilih departemen untuk melihat mandat dan proker"></div>
+              <div class="oprec-dept-card" id="oprecDeptCard">
+                <p class="muted-text">Memuat informasi departemen...</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="oprec-register-bar" id="oprecSpotlightAction">
+            <p class="muted-text" id="oprecSpotlightLinkStatus">Memeriksa tautan pendaftaran resmi OPREC 2027...</p>
+          </div>
+        </section>
+
         <div class="calendar-toolbar">
-          <div class="month-pills" id="monthFilterBar" aria-label="Saring agenda berdasarkan bulan 2027"></div>
+          <div class="calendar-toolbar-top">
+            <div class="month-pills" id="monthFilterBar" aria-label="Saring agenda berdasarkan bulan 2027"></div>
+            <div class="cal-view-toggle" id="calViewToggle" role="group" aria-label="Pilih tampilan kalender 2027">
+              <span class="cal-seg-indicator" id="calSegIndicator" aria-hidden="true"></span>
+              <button type="button" class="cal-seg-btn is-active" data-cal-view="timeline" aria-pressed="true">Daftar Timeline</button>
+              <button type="button" class="cal-seg-btn" data-cal-view="grid" aria-pressed="false">Grid Bulanan</button>
+            </div>
+          </div>
           <div class="calendar-subbar">
             <div class="legend-inline" aria-label="Penjelasan singkat penanda jadwal">
               <span><strong>Pasti:</strong> tanggal sudah ditetapkan</span>
@@ -273,6 +350,32 @@
               </select>
             </div>
           </div>
+        </div>
+
+        <div class="calendar-grid-view" id="calendarGridView" hidden>
+          <div class="cal-grid-header">
+            <button type="button" class="btn btn-quiet btn-sm cal-nav-btn" id="calGridPrevMonth" aria-label="Bulan sebelumnya">&lt;</button>
+            <div class="cal-grid-title-wrap">
+              <h3 id="calGridMonthTitle">Januari 2027</h3>
+              <span class="muted-xs" id="calGridSubtitle">Zona waktu WITA (Asia/Makassar) · Rabu ditandai rutin HIMAKOM Day</span>
+            </div>
+            <button type="button" class="btn btn-quiet btn-sm cal-nav-btn" id="calGridNextMonth" aria-label="Bulan berikutnya">&gt;</button>
+          </div>
+
+          <div class="calendar-grid-shell">
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+            </div>
+            <div class="cal-grid" id="calendarGridCells"></div>
+          </div>
+
+          <div class="empty-state cal-grid-empty" id="calendarGridEmptyNotice" hidden role="status" aria-live="polite">
+            <strong id="calendarGridEmptyTitle">Belum ada agenda publik pada bulan ini.</strong>
+            <p class="muted-text">Jadwal program kerja departemen akan ditambahkan bertahap setelah MUKER 2027.</p>
+            <button type="button" class="btn btn-quiet btn-sm" id="calendarGridResetBtn">Lihat Semua Bulan</button>
+          </div>
+
+          <div class="cal-day-detail" id="calendarGridDayDetail" hidden aria-live="polite"></div>
         </div>
 
         <div class="calendar-list" id="calendarList">
@@ -404,7 +507,7 @@
       </div>
     </section>
 
-    <!-- ARSIP RINGKAS (Data Terverifikasi Saja) -->
+    <!-- ARSIP RINGKAS & TRANSPARANSI PUBLIK (Data Terverifikasi Saja) -->
     <section class="section" id="arsip" aria-labelledby="arsipTitle">
       <div class="container">
         <div class="section-head">
@@ -412,6 +515,35 @@
           <h2 id="arsipTitle">Arsip kepengurusan</h2>
         </div>
         <div class="archive-grid" id="archiveGrid"></div>
+
+        <div class="transparansi-panel" id="transparansi">
+          <div class="transparansi-head">
+            <p class="kicker-plain">Transparansi Publik 2027</p>
+            <h3>Dokumen resmi dan ringkasan kas</h3>
+            <p class="muted-text">Menampilkan dokumen organisasi berstatus sah forum serta rekapitulasi agregat keuangan berkala tanpa rincian data personal.</p>
+          </div>
+          <div class="transparansi-grid">
+            <div class="panel stack-sm">
+              <div class="panel-head">
+                <h4>Arsip Dokumen Resmi</h4>
+                <span class="status-pill status-neutral" id="dokumenCountBadge">Memuat...</span>
+              </div>
+              <div id="dokumenPublicList" class="stack-sm">
+                <p class="loading-inline">Memuat arsip dokumen resmi 2027...</p>
+              </div>
+            </div>
+
+            <div class="panel stack-sm">
+              <div class="panel-head">
+                <h4>Ringkasan Kas Publik</h4>
+                <span class="status-pill status-neutral" id="kasCountBadge">Memuat...</span>
+              </div>
+              <div id="kasPublicList" class="stack-sm">
+                <p class="loading-inline">Memuat ringkasan kas publik 2027...</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -457,10 +589,11 @@
     </div>
   </footer>
 
-  <!-- DETAIL MODAL (Scoped strictly per active dataset: Kalender OR Proker) -->
+  <!-- DETAIL MODAL / MOBILE BOTTOM SHEET (Scoped strictly per active dataset: Kalender OR Proker) -->
   <div id="detailModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
-    <div class="modal-backdrop" data-modal-close></div>
-    <div class="modal-dialog" tabindex="-1">
+    <div class="modal-backdrop" id="modalBackdrop" data-modal-close></div>
+    <div class="modal-dialog" id="modalDialog" tabindex="-1">
+      <div class="modal-sheet-handle" id="modalSheetHandle" aria-hidden="true"><span></span></div>
       <div class="modal-head">
         <div>
           <p class="kicker-plain" id="modalKicker">Detail</p>

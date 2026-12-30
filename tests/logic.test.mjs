@@ -7,7 +7,14 @@ import path from 'node:path';
 import * as calLogic from '../lib/calendar-logic.mjs';
 import * as authLib from '../lib/auth.mjs';
 import * as storageLib from '../lib/storage.mjs';
+import * as qrSvgLib from '../lib/qr-svg.mjs';
 import adminHandler from '../api/admin.js';
+import healthHandler from '../api/health.js';
+import organisasiHandler from '../api/organisasi.js';
+import prokerHandler from '../api/proker.js';
+import kalenderHandler from '../api/kalender.js';
+import dokumenHandler from '../api/dokumen.js';
+import kasHandler from '../api/kas.js';
 
 const {
   computeDurationDays,
@@ -798,4 +805,1059 @@ test('POST /api/admin?action=logout pada mode unconfigured_preview mengembalikan
       assert.equal(headersSent['cache-control'], 'no-store');
     }
   );
+});
+
+async function invokeApi(handler, { method = 'GET', url = '/', headers = {}, body = undefined, token = null } = {}) {
+  const headersSent = {};
+  const res = {
+    statusCode: 200,
+    body: null,
+    setHeader(k, v) {
+      headersSent[String(k).toLowerCase()] = v;
+    },
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(obj) {
+      this.body = obj;
+      return this;
+    }
+  };
+  const reqHeaders = {
+    host: '127.0.0.1:49270',
+    ...headers,
+    ...(token ? { authorization: `Bearer ${token}` } : {})
+  };
+  await handler({ method, url, headers: reqHeaders, body }, res);
+  return { status: res.statusCode, body: res.body, headers: headersSent };
+}
+
+test('SHEETS_STATUS_V4 metadata dan loadSyncSourcesStatus resilience (termasuk fallback kolom unmigrated)', async () => {
+  const { SHEETS_STATUS_V4, loadSyncSourcesStatus } = storageLib;
+
+  assert.equal(SHEETS_STATUS_V4.kalender_2027.access_status, 'public_ok');
+  assert.equal(SHEETS_STATUS_V4.kalender_2027.http_status, 200);
+
+  assert.equal(SHEETS_STATUS_V4.organigram.access_status, 'pending_401_unauthorized');
+  assert.equal(SHEETS_STATUS_V4.organigram.http_status, 401);
+  assert.equal(SHEETS_STATUS_V4.organigram.public_mirror_format, 'xlsx');
+  assert.equal(SHEETS_STATUS_V4.organigram.public_mirror_status, 'template_2026_empty');
+  assert.equal(SHEETS_STATUS_V4.organigram.public_mirror_http_status, 200);
+
+  assert.equal(SHEETS_STATUS_V4.pendataan_proker.access_status, 'pending_401_unauthorized');
+  assert.equal(SHEETS_STATUS_V4.pendataan_proker.http_status, 401);
+  assert.equal(SHEETS_STATUS_V4.pendataan_proker.public_mirror_format, 'xlsx');
+  assert.equal(SHEETS_STATUS_V4.pendataan_proker.public_mirror_status, 'partial_23_programs');
+  assert.equal(SHEETS_STATUS_V4.pendataan_proker.public_mirror_http_status, 200);
+
+  // Local mode returns SHEETS_STATUS_V4
+  await withEnvAsync(
+    { VERCEL: undefined, SUPABASE_URL: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined },
+    async () => {
+      const localStatus = await loadSyncSourcesStatus();
+      assert.deepEqual(localStatus, SHEETS_STATUS_V4);
+
+      const healthRes = await invokeApi(healthHandler, { method: 'GET', url: '/api/health' });
+      assert.equal(healthRes.status, 200);
+      assert.equal(healthRes.headers['cache-control'], 'no-store');
+      assert.equal(healthRes.body?.version, 'v4');
+      assert.deepEqual(healthRes.body?.sheets_status, SHEETS_STATUS_V4);
+
+      const healthPost = await invokeApi(healthHandler, { method: 'POST', url: '/api/health' });
+      assert.equal(healthPost.status, 405);
+
+      const orgRes = await invokeApi(organisasiHandler, { method: 'GET', url: '/api/organisasi' });
+      assert.equal(orgRes.status, 200);
+      assert.equal(orgRes.body?.mode_publik, 'jabatan_saja');
+      assert.equal(orgRes.body?.departemen?.length, 7);
+      assert.deepEqual(orgRes.body?.sheets_status_entry, SHEETS_STATUS_V4.organigram);
+    }
+  );
+
+  // Supabase mode resilience: fallback when public_mirror_* columns do not exist (42703 / PGRST204)
+  const originalFetch = globalThis.fetch;
+  try {
+    await withEnvAsync(
+      {
+        VERCEL: undefined,
+        SUPABASE_URL: 'https://mock-project.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'mock-service-role-key-2027'
+      },
+      async () => {
+        let calls = 0;
+        globalThis.fetch = async (url) => {
+          calls++;
+          if (String(url).includes('public_mirror_id')) {
+            return new Response(
+              JSON.stringify({ code: '42703', message: 'column data_sync_sources.public_mirror_id does not exist' }),
+              { status: 400, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
+          return new Response(
+            JSON.stringify([
+              {
+                source_key: 'kalender_2027',
+                label: 'Kalender HIMAKOM 2027',
+                sheet_id: SHEETS_STATUS_V4.kalender_2027.sheet_id,
+                access_status: 'public_ok',
+                http_status: 200,
+                notes: 'DB fallback note'
+              }
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        };
+        const status = await loadSyncSourcesStatus();
+        assert.equal(calls, 2);
+        assert.equal(status.kalender_2027.note, 'DB fallback note');
+        assert.equal(status.organigram.public_mirror_status, 'template_2026_empty');
+        assert.equal(status.pendataan_proker.public_mirror_status, 'partial_23_programs');
+
+        // Network/500 failure also falls back safely to SHEETS_STATUS_V4
+        globalThis.fetch = async () => new Response('Server error', { status: 500 });
+        const fallbackOnErr = await loadSyncSourcesStatus();
+        assert.deepEqual(fallbackOnErr, SHEETS_STATUS_V4);
+      }
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('lib/qr-svg.mjs menghasilkan matriks ISO/IEC 18004 valid, SVG deterministik bebas style/script, dan data URI valid', () => {
+  const { encodeQrMatrix, generateQrSvg, generateQrDataUri } = qrSvgLib;
+  const payload = 'LOKA27-ABS:11111111-2222-4333-8444-555555555555:0123456789abcdef';
+
+  const matrix = encodeQrMatrix(payload);
+  assert.ok(matrix.version >= 1 && matrix.version <= 10);
+  assert.equal(matrix.size, 17 + 4 * matrix.version);
+  assert.equal(matrix.modules.length, matrix.size);
+  for (const row of matrix.modules) {
+    assert.equal(row.length, matrix.size);
+  }
+
+  // Verify 7x7 finder patterns at 3 corners (top-left, top-right, bottom-left) + symmetry
+  const n = matrix.size;
+  const assertFinderAt = (topR, topC) => {
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 7; c++) {
+        const expectedDark =
+          r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+        assert.equal(
+          matrix.modules[topR + r][topC + c],
+          expectedDark ? 1 : 0,
+          `Finder pattern mismatch at (${topR + r}, ${topC + c})`
+        );
+      }
+    }
+  };
+  assertFinderAt(0, 0);
+  assertFinderAt(0, n - 7);
+  assertFinderAt(n - 7, 0);
+
+  // Verify 1-module white separators adjacent to finder patterns
+  for (let i = 0; i < 8; i++) {
+    assert.equal(matrix.modules[7][i], 0);
+    assert.equal(matrix.modules[i][7], 0);
+    assert.equal(matrix.modules[7][n - 8 + i], 0);
+    assert.equal(matrix.modules[i][n - 8], 0);
+    assert.equal(matrix.modules[n - 8][i], 0);
+    assert.equal(matrix.modules[n - 8 + i][7], 0);
+  }
+
+  // Verify timing strips (row 6 and col 6 between separators)
+  for (let i = 8; i < n - 8; i++) {
+    assert.equal(matrix.modules[6][i], i % 2 === 0 ? 1 : 0);
+    assert.equal(matrix.modules[i][6], i % 2 === 0 ? 1 : 0);
+  }
+
+  // Deterministic SVG output, CSP-safe (no style=, no <script), proper viewBox
+  const svg1 = generateQrSvg(payload);
+  const svg2 = generateQrSvg(payload);
+  assert.equal(svg1, svg2);
+  const expectedViewSize = n + 8; // default quietZone = 4 on both sides
+  assert.ok(svg1.startsWith('<svg ') && svg1.endsWith('</svg>'));
+  assert.ok(svg1.includes(`viewBox="0 0 ${expectedViewSize} ${expectedViewSize}"`));
+  assert.equal(/\bstyle\s*=/i.test(svg1), false);
+  assert.equal(/<script/i.test(svg1), false);
+  assert.ok(svg1.includes('<rect ') && svg1.includes('fill="#FFFFFF"'));
+  assert.ok(svg1.includes('<path ') && svg1.includes('fill="#021446"'));
+
+  // Data URI round-trip
+  const dataUri = generateQrDataUri(payload);
+  assert.ok(dataUri.startsWith('data:image/svg+xml;base64,'));
+  const decodedSvg = Buffer.from(dataUri.slice('data:image/svg+xml;base64,'.length), 'base64').toString('utf-8');
+  assert.equal(decodedSvg, svg1);
+
+  // Guard invalid / oversized payloads
+  assert.throws(() => encodeQrMatrix(''));
+  assert.throws(() => encodeQrMatrix('A'.repeat(300)));
+});
+
+test('/api/dokumen dan /api/kas: filtering sah_forum, sanitasi URL, strip published_by, empty state jujur, dan 405 POST', async () => {
+  const tmpDir = makeTempStoreDir();
+  try {
+    await withEnvAsync(
+      {
+        VERCEL: undefined,
+        NODE_ENV: 'test',
+        SUPABASE_URL: undefined,
+        SUPABASE_SERVICE_ROLE_KEY: undefined,
+        LOKA_LOCAL_STORE_DIR: tmpDir
+      },
+      async () => {
+        // Empty states
+        const emptyDocs = await invokeApi(dokumenHandler, { method: 'GET', url: '/api/dokumen' });
+        assert.equal(emptyDocs.status, 200);
+        assert.equal(emptyDocs.headers['cache-control'], 'no-store');
+        assert.equal(emptyDocs.body?.total, 0);
+        assert.deepEqual(emptyDocs.body?.documents, []);
+        assert.ok(typeof emptyDocs.body?.empty_state_message === 'string' && emptyDocs.body.empty_state_message.length > 10);
+
+        const emptyKas = await invokeApi(kasHandler, { method: 'GET', url: '/api/kas' });
+        assert.equal(emptyKas.status, 200);
+        assert.equal(emptyKas.headers['cache-control'], 'no-store');
+        assert.equal(emptyKas.body?.total, 0);
+        assert.deepEqual(emptyKas.body?.summaries, []);
+        assert.ok(typeof emptyKas.body?.empty_state_message === 'string' && emptyKas.body.empty_state_message.length > 10);
+
+        // Method guards (405 on POST)
+        assert.equal((await invokeApi(dokumenHandler, { method: 'POST', url: '/api/dokumen' })).status, 405);
+        assert.equal((await invokeApi(kasHandler, { method: 'POST', url: '/api/kas' })).status, 405);
+
+        // Populate .local-dokumen-store.json with sah_forum + draft_internal + javascript: URL
+        writeFileSync(
+          path.join(tmpDir, '.local-dokumen-store.json'),
+          JSON.stringify([
+            {
+              id: 'doc-1',
+              title: 'AD/ART HIMAKOM 2027',
+              hierarchy_level: 'AD/ART',
+              version_label: 'v2027.1',
+              ratification_status: 'sah_forum',
+              ratified_at: '2027-03-30T10:00:00Z',
+              public_url: 'https://loka-eksplora.vercel.app/dokumen/ad-art-2027',
+              summary: 'Disahkan pada MUKER 2027.'
+            },
+            {
+              id: 'doc-2',
+              title: 'SOP dengan tautan berbahaya',
+              hierarchy_level: 'SOP',
+              version_label: 'v1',
+              ratification_status: 'sah_forum',
+              public_url: 'javascript:alert(1)',
+              summary: 'Tautan tidak aman harus disanitasi menjadi null.'
+            },
+            {
+              id: 'doc-3',
+              title: 'Draf GBHO Belum Sah',
+              hierarchy_level: 'GBHO',
+              version_label: 'draft-0',
+              ratification_status: 'draft_internal',
+              public_url: 'https://loka-eksplora.vercel.app/internal-draft',
+              summary: 'Tidak boleh tampil ke publik.'
+            }
+          ]),
+          'utf-8'
+        );
+
+        const populatedDocs = await invokeApi(dokumenHandler, { method: 'GET', url: '/api/dokumen' });
+        assert.equal(populatedDocs.status, 200);
+        assert.equal(populatedDocs.body?.total, 2);
+        assert.equal(populatedDocs.body?.empty_state_message, null);
+        assert.equal(populatedDocs.body?.documents.some((d) => d.id === 'doc-3'), false);
+        const doc1 = populatedDocs.body?.documents.find((d) => d.id === 'doc-1');
+        const doc2 = populatedDocs.body?.documents.find((d) => d.id === 'doc-2');
+        assert.equal(doc1?.public_url, 'https://loka-eksplora.vercel.app/dokumen/ad-art-2027');
+        assert.equal(doc2?.public_url, null);
+
+        // Populate .local-kas-store.json with published_by UUID & raw items that must be stripped
+        writeFileSync(
+          path.join(tmpDir, '.local-kas-store.json'),
+          JSON.stringify([
+            {
+              id: 'kas-triwulan-1',
+              period_label: 'Triwulan I 2027',
+              opening_balance_idr: 1500000,
+              total_income_idr: 2500000,
+              total_expense_idr: 1200000,
+              closing_balance_idr: 2800000,
+              notes: 'Rekapitulasi kas triwulan pertama.',
+              published_at: '2027-04-01T08:00:00Z',
+              published_by: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+              raw_transactions: [{ item: 'Rahasia internal', amount: 50000 }]
+            }
+          ]),
+          'utf-8'
+        );
+
+        const populatedKas = await invokeApi(kasHandler, { method: 'GET', url: '/api/kas' });
+        assert.equal(populatedKas.status, 200);
+        assert.equal(populatedKas.body?.total, 1);
+        assert.equal(populatedKas.body?.empty_state_message, null);
+        const kasRow = populatedKas.body?.summaries[0];
+        assert.equal(kasRow?.period_label, 'Triwulan I 2027');
+        assert.equal(kasRow?.closing_balance_idr, 2800000);
+        assert.equal('published_by' in kasRow, false);
+        assert.equal('raw_transactions' in kasRow, false);
+      }
+    );
+
+    // Honest empty state in unconfigured_preview mode
+    await withEnvAsync(
+      {
+        VERCEL: '1',
+        ALLOW_EPHEMERAL_STORAGE: undefined,
+        SUPABASE_URL: undefined,
+        SUPABASE_SERVICE_ROLE_KEY: undefined
+      },
+      async () => {
+        const prevDocs = await invokeApi(dokumenHandler, { method: 'GET', url: '/api/dokumen' });
+        assert.equal(prevDocs.status, 200);
+        assert.equal(prevDocs.body?.storage_mode, 'unconfigured_preview');
+        assert.equal(prevDocs.body?.total, 0);
+
+        const prevKas = await invokeApi(kasHandler, { method: 'GET', url: '/api/kas' });
+        assert.equal(prevKas.status, 200);
+        assert.equal(prevKas.body?.storage_mode, 'unconfigured_preview');
+        assert.equal(prevKas.body?.total, 0);
+      }
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('/api/kalender dan /api/proker menggabungkan overlay lokal serta menyembunyikan non-published/Batal/privat dari publik', async () => {
+  const tmpDir = makeTempStoreDir();
+  try {
+    await withEnvAsync(
+      {
+        VERCEL: undefined,
+        NODE_ENV: 'test',
+        SUPABASE_URL: undefined,
+        SUPABASE_SERVICE_ROLE_KEY: undefined,
+        ADMIN_SESSION_SECRET: 'unit-test-secret-2027-abcdef',
+        LOKA_LOCAL_STORE_DIR: tmpDir
+      },
+      async () => {
+        const bphToken = signSessionToken({ role: 'superadmin_bph', name: 'Ketua Uji Overlay' });
+
+        // Baseline public counts before overlay
+        const baseCalPublic = await invokeApi(kalenderHandler, { method: 'GET', url: '/api/kalender' });
+        assert.equal(baseCalPublic.status, 200);
+        assert.equal(baseCalPublic.body?.total, 13);
+
+        const baseProkerPublic = await invokeApi(prokerHandler, { method: 'GET', url: '/api/proker' });
+        assert.equal(baseProkerPublic.status, 200);
+        assert.equal(baseProkerPublic.body?.total, 41);
+
+        // Create non-published programs (draft, pending_review, archived) -> hidden publicly, visible in /api/admin
+        for (const [idx, pubStatus] of ['draft', 'pending_review', 'archived'].entries()) {
+          const idSlug = `uji-overlay-${pubStatus.replace(/_/g, '-')}`;
+          const res = await invokeApi(adminHandler, {
+            method: 'POST',
+            url: '/api/admin?resource=proker',
+            token: bphToken,
+            body: {
+              id: idSlug,
+              unit: 'KOMINFO',
+              nama: `Program Uji ${idx + 1} ${pubStatus}`,
+              status_jadwal: 'Belum Dijadwalkan',
+              deskripsi: 'Program uji overlay untuk memastikan status non-terbit tidak tampil publik.',
+              publish_status: pubStatus
+            }
+          });
+          assert.equal(res.status, 201);
+        }
+
+        const pubProkerAfterDrafts = await invokeApi(prokerHandler, { method: 'GET', url: '/api/proker' });
+        assert.equal(pubProkerAfterDrafts.body?.total, 41);
+
+        const adminProkerAll = await invokeApi(adminHandler, {
+          method: 'GET',
+          url: '/api/admin?resource=proker',
+          token: bphToken
+        });
+        assert.equal(adminProkerAll.status, 200);
+        assert.equal(adminProkerAll.body?.total, 44);
+
+        // Publish one of the programs -> immediately appears in /api/proker
+        const pubPatch = await invokeApi(adminHandler, {
+          method: 'PATCH',
+          url: '/api/admin?resource=proker',
+          token: bphToken,
+          body: { id: 'uji-overlay-pending-review', publish_status: 'published' }
+        });
+        assert.equal(pubPatch.status, 200);
+
+        const pubProkerAfterPublish = await invokeApi(prokerHandler, { method: 'GET', url: '/api/proker' });
+        assert.equal(pubProkerAfterPublish.body?.total, 42);
+        assert.equal(
+          pubProkerAfterPublish.body?.programs.some((p) => p.id === 'uji-overlay-pending-review'),
+          true
+        );
+
+        // Create private event and Batal event -> hidden in /api/kalender, visible in /api/admin?resource=kalender
+        const privRes = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender',
+          token: bphToken,
+          body: {
+            id: 'uji-agenda-privat',
+            nama_kegiatan: 'Rapat Internal Privat 2027',
+            nama_tampil: 'Rapat Privat',
+            tanggal_mulai: '2027-08-18',
+            tanggal_selesai: '2027-08-18',
+            kategori: 'Rapat dan Sidang',
+            status: 'Rencana',
+            tampil_publik: false
+          }
+        });
+        assert.equal(privRes.status, 201);
+
+        const cancelRes = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender',
+          token: bphToken,
+          body: {
+            id: 'uji-agenda-batal',
+            nama_kegiatan: 'Agenda Batal Uji 2027',
+            nama_tampil: 'Agenda Batal',
+            tanggal_mulai: '2027-08-19',
+            tanggal_selesai: '2027-08-19',
+            kategori: 'Lainnya',
+            status: 'Batal',
+            tampil_publik: true
+          }
+        });
+        assert.equal(cancelRes.status, 201);
+
+        const pubCalAfterHidden = await invokeApi(kalenderHandler, { method: 'GET', url: '/api/kalender' });
+        assert.equal(pubCalAfterHidden.body?.total, 13);
+
+        const adminCalAll = await invokeApi(adminHandler, {
+          method: 'GET',
+          url: '/api/admin?resource=kalender',
+          token: bphToken
+        });
+        assert.equal(adminCalAll.status, 200);
+        assert.equal(adminCalAll.body?.total, 15);
+        assert.equal(adminCalAll.body?.events.some((e) => e.id === 'uji-agenda-privat'), true);
+        assert.equal(adminCalAll.body?.events.some((e) => e.id === 'uji-agenda-batal'), true);
+      }
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('/api/admin RBAC CRUD Kalender 2027, Proker Workflow, Absensi QR, dan guard 503 unconfigured_preview', async () => {
+  const tmpDir = makeTempStoreDir();
+  try {
+    // 1. unconfigured_preview 503 guard for all v4 mutations
+    await withEnvAsync(
+      {
+        VERCEL: '1',
+        ALLOW_EPHEMERAL_STORAGE: undefined,
+        SUPABASE_URL: undefined,
+        SUPABASE_SERVICE_ROLE_KEY: undefined,
+        ADMIN_SESSION_SECRET: 'unit-test-secret-2027-abcdef'
+      },
+      async () => {
+        const bphToken = signSessionToken({ role: 'superadmin_bph', name: 'Ketua Preview' });
+        const previewHost = { host: 'loka-eksplora.vercel.app' };
+        const checks = [
+          {
+            method: 'POST',
+            url: '/api/admin?resource=kalender',
+            body: {
+              nama_kegiatan: 'Uji Preview Kalender',
+              nama_tampil: 'Uji Preview',
+              tanggal_mulai: '2027-06-10',
+              tanggal_selesai: '2027-06-10',
+              kategori: 'Lainnya'
+            }
+          },
+          {
+            method: 'PATCH',
+            url: '/api/admin?resource=kalender',
+            body: { id: 'uji-preview', nama_tampil: 'Ubah Preview' }
+          },
+          {
+            method: 'DELETE',
+            url: '/api/admin?resource=kalender&id=uji-preview'
+          },
+          {
+            method: 'POST',
+            url: '/api/admin?resource=proker',
+            body: {
+              unit: 'PADI',
+              nama: 'Proker Preview',
+              status_jadwal: 'Belum Dijadwalkan',
+              deskripsi: 'Deskripsi minimal sepuluh karakter untuk preview.'
+            }
+          },
+          {
+            method: 'PATCH',
+            url: '/api/admin?resource=proker',
+            body: { id: 'proker-preview', publish_status: 'pending_review' }
+          },
+          {
+            method: 'POST',
+            url: '/api/admin?resource=absensi',
+            body: {
+              title: 'Rapat Preview',
+              starts_at: '2027-05-01T08:00:00Z',
+              expires_at: '2027-05-01T10:00:00Z'
+            }
+          },
+          {
+            method: 'POST',
+            url: '/api/admin?resource=absensi-verify',
+            body: {
+              qr_payload: 'LOKA27-ABS:11111111-2222-4333-8444-555555555555:0123456789abcdef'
+            }
+          }
+        ];
+
+        for (const item of checks) {
+          const res = await invokeApi(adminHandler, {
+            method: item.method,
+            url: item.url,
+            headers: previewHost,
+            body: item.body,
+            token: bphToken
+          });
+          assert.equal(res.status, 503, `Expected 503 for ${item.method} ${item.url}`);
+          assert.equal(res.body?.persisted, false);
+          assert.equal(res.body?.error, 'unconfigured_preview');
+        }
+      }
+    );
+
+    // 2. Full local_file RBAC CRUD tests
+    await withEnvAsync(
+      {
+        VERCEL: undefined,
+        NODE_ENV: 'test',
+        SUPABASE_URL: undefined,
+        SUPABASE_SERVICE_ROLE_KEY: undefined,
+        ADMIN_SESSION_SECRET: 'unit-test-secret-2027-abcdef',
+        LOKA_LOCAL_STORE_DIR: tmpDir
+      },
+      async () => {
+        const tokens = {
+          bph: signSessionToken({ role: 'superadmin_bph', name: 'Ketua Uji' }),
+          icrc: signSessionToken({ role: 'icrc', name: 'ICRC Uji' }),
+          sekum: signSessionToken({ role: 'sekum', name: 'Sekum Uji' }),
+          bendum: signSessionToken({ role: 'bendum', name: 'Bendum Uji' }),
+          kadepPadi: signSessionToken({ role: 'kadep', name: 'Kadep PADI', unit_code: 'PADI' }),
+          kadepHr: signSessionToken({ role: 'kadep', name: 'Kadep HR', unit_code: 'HR' }),
+          staff: signSessionToken({ role: 'staff', name: 'Staf Uji' })
+        };
+
+        // --- A. Kalender 2027 CRUD + RBAC + 4 conflict rules + recreation ---
+        for (const deniedToken of [tokens.sekum, tokens.bendum, tokens.kadepPadi, tokens.staff]) {
+          const denied = await invokeApi(adminHandler, {
+            method: 'POST',
+            url: '/api/admin?resource=kalender',
+            token: deniedToken,
+            body: {
+              nama_kegiatan: 'Coba Buat Agenda',
+              nama_tampil: 'Coba Agenda',
+              tanggal_mulai: '2027-07-05',
+              tanggal_selesai: '2027-07-05',
+              kategori: 'Lainnya'
+            }
+          });
+          assert.equal(denied.status, 403);
+        }
+
+        // Reject invalid tautan_pendaftaran
+        const badUrlCal = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender',
+          token: tokens.icrc,
+          body: {
+            id: 'agenda-url-buruk',
+            nama_kegiatan: 'Agenda URL Tidak Aman',
+            nama_tampil: 'URL Buruk',
+            tanggal_mulai: '2027-07-05',
+            tanggal_selesai: '2027-07-05',
+            kategori: 'Program Kerja',
+            tautan_pendaftaran: 'http://tidak-aman.example'
+          }
+        });
+        assert.equal(badUrlCal.status, 400);
+
+        // Create valid calendar event
+        const createdCal = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender',
+          token: tokens.icrc,
+          body: {
+            id: 'agenda-crud-uji',
+            nama_kegiatan: 'Workshop Nasional Loka 2027',
+            nama_tampil: 'Workshop Loka',
+            tanggal_mulai: '2027-07-05',
+            tanggal_selesai: '2027-07-05',
+            kategori: 'Program Kerja',
+            tautan_pendaftaran: 'https://loka-eksplora.vercel.app/daftar-workshop'
+          }
+        });
+        assert.equal(createdCal.status, 201);
+        assert.equal(createdCal.body?.record?.id, 'agenda-crud-uji');
+
+        // Duplicate active id -> 409
+        const dupCal = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender',
+          token: tokens.icrc,
+          body: {
+            id: 'agenda-crud-uji',
+            nama_kegiatan: 'Duplikat ID Agenda',
+            nama_tampil: 'Duplikat',
+            tanggal_mulai: '2027-07-08',
+            tanggal_selesai: '2027-07-08',
+            kategori: 'Program Kerja'
+          }
+        });
+        assert.equal(dupCal.status, 409);
+
+        // Hard conflict against active Utama Pasti event (2027-07-05) -> 409 with findings
+        const conflictCal = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender',
+          token: tokens.bph,
+          body: {
+            id: 'agenda-bentrok-keras',
+            nama_kegiatan: 'Acara Lain Tanggal Sama',
+            nama_tampil: 'Bentrok Keras',
+            tanggal_mulai: '2027-07-05',
+            tanggal_selesai: '2027-07-05',
+            kategori: 'Program Kerja',
+            jenis_kegiatan: 'Kegiatan Utama',
+            kepastian_tanggal: 'Pasti',
+            status: 'Rencana'
+          }
+        });
+        assert.equal(conflictCal.status, 409);
+        assert.equal(Array.isArray(conflictCal.body?.findings), true);
+        assert.equal(conflictCal.body.findings.some((f) => f.severity === 'hard'), true);
+
+        // Reflection in overview + kalender-check + audit_logs
+        const overviewAfterCreate = await invokeApi(adminHandler, {
+          method: 'GET',
+          url: '/api/admin?resource=overview',
+          token: tokens.bph
+        });
+        assert.equal(overviewAfterCreate.status, 200);
+        assert.equal(overviewAfterCreate.body?.summary?.total_agenda_publik, 14);
+
+        const checkOverlap = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender-check',
+          token: tokens.icrc,
+          body: {
+            nama_tampil: 'Cek Bentrok 5 Juli',
+            tanggal_mulai: '2027-07-05',
+            tanggal_selesai: '2027-07-05',
+            jenis_kegiatan: 'Kegiatan Utama',
+            kepastian_tanggal: 'Pasti',
+            status: 'Rencana'
+          }
+        });
+        assert.equal(checkOverlap.status, 200);
+        assert.equal(checkOverlap.body?.can_schedule, false);
+
+        // PATCH update + verify audit log
+        const patchedCal = await invokeApi(adminHandler, {
+          method: 'PATCH',
+          url: '/api/admin?resource=kalender',
+          token: tokens.bph,
+          body: {
+            id: 'agenda-crud-uji',
+            nama_tampil: 'Workshop Loka v2',
+            tanggal_mulai: '2027-07-06',
+            tanggal_selesai: '2027-07-06'
+          }
+        });
+        assert.equal(patchedCal.status, 200);
+        assert.equal(patchedCal.body?.record?.nama_tampil, 'Workshop Loka v2');
+
+        // DELETE via body/query + allow recreating deleted id
+        const deletedCal = await invokeApi(adminHandler, {
+          method: 'DELETE',
+          url: '/api/admin?resource=kalender',
+          token: tokens.icrc,
+          body: { id: 'agenda-crud-uji' }
+        });
+        assert.equal(deletedCal.status, 200);
+        assert.equal(deletedCal.body?.deleted_id, 'agenda-crud-uji');
+
+        const recreatedCal = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender',
+          token: tokens.icrc,
+          body: {
+            id: 'agenda-crud-uji',
+            nama_kegiatan: 'Workshop Nasional Loka Reborn',
+            nama_tampil: 'Workshop Reborn',
+            tanggal_mulai: '2027-07-09',
+            tanggal_selesai: '2027-07-09',
+            kategori: 'Program Kerja'
+          }
+        });
+        assert.equal(recreatedCal.status, 201);
+
+        // Delete cleanly so public count returns to 13
+        await invokeApi(adminHandler, {
+          method: 'DELETE',
+          url: '/api/admin?resource=kalender&id=agenda-crud-uji',
+          token: tokens.icrc
+        });
+
+        // --- B. Proker Approval Workflow + kadep unit scoping ---
+        // kadep PADI blocked from HR and blocked from direct publish
+        assert.equal(
+          (
+            await invokeApi(adminHandler, {
+              method: 'POST',
+              url: '/api/admin?resource=proker',
+              token: tokens.kadepPadi,
+              body: {
+                unit: 'HR',
+                nama: 'Proker Lintas Unit',
+                status_jadwal: 'Belum Dijadwalkan',
+                deskripsi: 'Tidak boleh dibuat oleh kadep PADI.'
+              }
+            })
+          ).status,
+          403
+        );
+        assert.equal(
+          (
+            await invokeApi(adminHandler, {
+              method: 'POST',
+              url: '/api/admin?resource=proker',
+              token: tokens.kadepPadi,
+              body: {
+                unit: 'PADI',
+                nama: 'Proker Langsung Terbit',
+                status_jadwal: 'Belum Dijadwalkan',
+                deskripsi: 'Kadep tidak boleh langsung menerbitkan proker.',
+                publish_status: 'published'
+              }
+            })
+          ).status,
+          403
+        );
+
+        // kadep PADI creates draft without unit_label -> auto-derived unit_label
+        const draftProker = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=proker',
+          token: tokens.kadepPadi,
+          body: {
+            id: 'padi-riset-ai-2027',
+            unit: 'PADI',
+            nama: 'Riset Terapan PADI 2027',
+            status_jadwal: 'Belum Dijadwalkan',
+            deskripsi: 'Program kerja draf PADI untuk menguji alur persetujuan proker.'
+          }
+        });
+        assert.equal(draftProker.status, 201);
+        assert.equal(draftProker.body?.record?.publish_status, 'draft');
+        assert.equal(draftProker.body?.record?.unit_label, 'Pengembangan Akademik & Teknologi');
+        assert.equal(draftProker.body?.record?.approved_at, null);
+
+        // kadep HR blocked from modifying PADI draft
+        assert.equal(
+          (
+            await invokeApi(adminHandler, {
+              method: 'PATCH',
+              url: '/api/admin?resource=proker',
+              token: tokens.kadepHr,
+              body: { id: 'padi-riset-ai-2027', publish_status: 'pending_review' }
+            })
+          ).status,
+          403
+        );
+
+        // kadep PADI moves draft -> pending_review (200), but blocked from published (403)
+        const pendingProker = await invokeApi(adminHandler, {
+          method: 'PATCH',
+          url: '/api/admin?resource=proker',
+          token: tokens.kadepPadi,
+          body: { id: 'padi-riset-ai-2027', publish_status: 'pending_review' }
+        });
+        assert.equal(pendingProker.status, 200);
+        assert.equal(pendingProker.body?.record?.publish_status, 'pending_review');
+
+        assert.equal(
+          (
+            await invokeApi(adminHandler, {
+              method: 'PATCH',
+              url: '/api/admin?resource=proker',
+              token: tokens.kadepPadi,
+              body: { id: 'padi-riset-ai-2027', publish_status: 'published' }
+            })
+          ).status,
+          403
+        );
+
+        // sekum approves pending_review -> published (stamps approved_at)
+        const publishedProker = await invokeApi(adminHandler, {
+          method: 'PATCH',
+          url: '/api/admin?resource=proker',
+          token: tokens.sekum,
+          body: { id: 'padi-riset-ai-2027', publish_status: 'published' }
+        });
+        assert.equal(publishedProker.status, 200);
+        assert.equal(publishedProker.body?.record?.publish_status, 'published');
+        assert.ok(typeof publishedProker.body?.record?.approved_at === 'string' && publishedProker.body.record.approved_at.length > 0);
+
+        // Revert published -> draft clears approved_at
+        const revertedProker = await invokeApi(adminHandler, {
+          method: 'PATCH',
+          url: '/api/admin?resource=proker',
+          token: tokens.bph,
+          body: { id: 'padi-riset-ai-2027', publish_status: 'draft' }
+        });
+        assert.equal(revertedProker.status, 200);
+        assert.equal(revertedProker.body?.record?.publish_status, 'draft');
+        assert.equal(revertedProker.body?.record?.approved_at, null);
+
+        // --- C. Attendance QR Sessions & Verifier ---
+        // kadep PADI cannot create session for HR
+        assert.equal(
+          (
+            await invokeApi(adminHandler, {
+              method: 'POST',
+              url: '/api/admin?resource=absensi',
+              token: tokens.kadepPadi,
+              body: {
+                title: 'Rapat Departemen HR',
+                unit_code: 'HR',
+                starts_at: new Date(Date.now() - 60_000).toISOString(),
+                expires_at: new Date(Date.now() + 3600_000).toISOString()
+              }
+            })
+          ).status,
+          403
+        );
+
+        // kadep PADI creates active session for PADI
+        const activeSessionRes = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=absensi',
+          token: tokens.kadepPadi,
+          body: {
+            title: 'Rapat Internal PADI',
+            unit_code: 'PADI',
+            starts_at: new Date(Date.now() - 60_000).toISOString(),
+            expires_at: new Date(Date.now() + 3600_000).toISOString()
+          }
+        });
+        assert.equal(activeSessionRes.status, 201);
+        const createdSession = activeSessionRes.body?.session;
+        assert.ok(createdSession?.qr_secret && createdSession?.qr_token && createdSession?.qr_payload);
+        assert.ok(createdSession?.qr_svg?.includes('<svg ') && !/\bstyle\s*=/i.test(createdSession.qr_svg));
+
+        // Create an expired session for expiry validation
+        const expiredSessionRes = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=absensi',
+          token: tokens.sekum,
+          body: {
+            title: 'Sesi Kedaluwarsa',
+            unit_code: 'BPH',
+            starts_at: new Date(Date.now() - 7200_000).toISOString(),
+            expires_at: new Date(Date.now() - 3600_000).toISOString()
+          }
+        });
+        assert.equal(expiredSessionRes.status, 201);
+
+        // Verify qr_secret / qr_token / qr_svg visibility per role
+        const listStaff = await invokeApi(adminHandler, { method: 'GET', url: '/api/admin?resource=absensi', token: tokens.staff });
+        const listBendum = await invokeApi(adminHandler, { method: 'GET', url: '/api/admin?resource=absensi', token: tokens.bendum });
+        const listKadepHr = await invokeApi(adminHandler, { method: 'GET', url: '/api/admin?resource=absensi', token: tokens.kadepHr });
+        const listKadepPadi = await invokeApi(adminHandler, { method: 'GET', url: '/api/admin?resource=absensi', token: tokens.kadepPadi });
+        const listBph = await invokeApi(adminHandler, { method: 'GET', url: '/api/admin?resource=absensi', token: tokens.bph });
+
+        for (const restrictedList of [listStaff, listBendum]) {
+          assert.equal(restrictedList.status, 200);
+          for (const s of restrictedList.body.sessions) {
+            assert.equal('qr_secret' in s, false);
+            assert.equal('qr_token' in s, false);
+            assert.equal('qr_payload' in s, false);
+            assert.equal('qr_svg' in s, false);
+          }
+        }
+        const padiSessionForHr = listKadepHr.body.sessions.find((s) => s.id === createdSession.id);
+        assert.equal('qr_secret' in padiSessionForHr, false);
+        const padiSessionForPadi = listKadepPadi.body.sessions.find((s) => s.id === createdSession.id);
+        assert.ok(padiSessionForPadi.qr_secret && padiSessionForPadi.qr_svg);
+        const padiSessionForBph = listBph.body.sessions.find((s) => s.id === createdSession.id);
+        assert.ok(padiSessionForBph.qr_secret && padiSessionForBph.qr_svg);
+
+        // Tampered HMAC token rejected (400)
+        const tamperedVerify = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=absensi-verify',
+          token: tokens.staff,
+          body: {
+            qr_payload: `LOKA27-ABS:${createdSession.id}:0000000000000000`
+          }
+        });
+        assert.equal(tamperedVerify.status, 400);
+
+        // Expired session rejected (400)
+        const expiredVerify = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=absensi-verify',
+          token: tokens.staff,
+          body: {
+            qr_payload: expiredSessionRes.body.session.qr_payload
+          }
+        });
+        assert.equal(expiredVerify.status, 400);
+
+        // Valid check-in by staff (200, already_checked_in: false)
+        const validVerify = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=absensi-verify',
+          token: tokens.staff,
+          body: {
+            qr_payload: createdSession.qr_payload
+          }
+        });
+        assert.equal(validVerify.status, 200);
+        assert.equal(validVerify.body?.ok, true);
+        assert.equal(validVerify.body?.verified, true);
+        assert.equal(validVerify.body?.already_checked_in, false);
+
+        // Duplicate check-in by same staff actor (200, already_checked_in: true)
+        const dupVerify = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=absensi-verify',
+          token: tokens.staff,
+          body: {
+            qr_payload: createdSession.qr_payload
+          }
+        });
+        assert.equal(dupVerify.status, 200);
+        assert.equal(dupVerify.body?.ok, true);
+        assert.equal(dupVerify.body?.verified, true);
+        assert.equal(dupVerify.body?.already_checked_in, true);
+
+        // Audit logs captured all CRUD & QR actions
+        const auditRes = await invokeApi(adminHandler, {
+          method: 'GET',
+          url: '/api/admin?resource=audit&limit=50',
+          token: tokens.bph
+        });
+        assert.equal(auditRes.status, 200);
+        const actions = new Set(auditRes.body.audit_logs.map((l) => l.action));
+        for (const expectedAction of [
+          'create_calendar_event',
+          'update_calendar_event',
+          'delete_calendar_event',
+          'create_program',
+          'update_program',
+          'create_attendance_session',
+          'verify_attendance_qr'
+        ]) {
+          assert.equal(actions.has(expectedAction), true, `Audit log wajib mencatat ${expectedAction}`);
+        }
+      }
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Regresi Gate 2: PATCH /api/admin?resource=proker konkuren bebas lost-update dan QR ECC M batas tepat 213 byte', async () => {
+  // 1. QR ECC M boundary: 213 bytes accepted (version 10), 214 bytes rejected mentioning 213
+  const { encodeQrMatrix, generateQrSvg } = qrSvgLib;
+  const maxPayload = 'Q'.repeat(213);
+  const okMatrix = encodeQrMatrix(maxPayload, { ecc: 'M' });
+  assert.equal(okMatrix.version, 10);
+  assert.equal(okMatrix.ecc, 'M');
+  assert.ok(generateQrSvg(maxPayload, { ecc: 'M' }).includes('<svg '));
+
+  const overPayload = 'Q'.repeat(214);
+  assert.throws(
+    () => encodeQrMatrix(overPayload, { ecc: 'M' }),
+    (err) => err instanceof Error && /213/.test(err.message) && /214/.test(err.message)
+  );
+
+  // 2. Concurrent PATCH /api/admin?resource=proker on same ID preserves both updates (zero lost-update)
+  const tmpDir = makeTempStoreDir();
+  try {
+    await withEnvAsync(
+      {
+        VERCEL: undefined,
+        NODE_ENV: 'test',
+        SUPABASE_URL: undefined,
+        SUPABASE_SERVICE_ROLE_KEY: undefined,
+        ADMIN_SESSION_SECRET: 'unit-test-secret-2027-abcdef',
+        LOKA_LOCAL_STORE_DIR: tmpDir
+      },
+      async () => {
+        const bphToken = signSessionToken({ role: 'superadmin_bph', name: 'Ketua Konkuren' });
+
+        const created = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=proker',
+          token: bphToken,
+          body: {
+            id: 'proker-uji-konkuren',
+            unit: 'PADI',
+            nama: 'Proker Awal Konkuren',
+            status_jadwal: 'Belum Dijadwalkan',
+            deskripsi: 'Deskripsi awal sebelum dua pembaruan konkuren dikirim bersamaan.',
+            publish_status: 'draft'
+          }
+        });
+        assert.equal(created.status, 201);
+
+        const nextNama = 'Proker Setelah Update Konkuren';
+        const nextDeskripsi = 'Deskripsi baru hasil PATCH konkuren kedua yang wajib tetap tersimpan.';
+
+        const [patchNama, patchDeskripsi] = await Promise.all([
+          invokeApi(adminHandler, {
+            method: 'PATCH',
+            url: '/api/admin?resource=proker',
+            token: bphToken,
+            body: { id: 'proker-uji-konkuren', nama: nextNama }
+          }),
+          invokeApi(adminHandler, {
+            method: 'PATCH',
+            url: '/api/admin?resource=proker',
+            token: bphToken,
+            body: { id: 'proker-uji-konkuren', deskripsi: nextDeskripsi }
+          })
+        ]);
+
+        assert.equal(patchNama.status, 200);
+        assert.equal(patchDeskripsi.status, 200);
+
+        const listRes = await invokeApi(adminHandler, {
+          method: 'GET',
+          url: '/api/admin?resource=proker',
+          token: bphToken
+        });
+        assert.equal(listRes.status, 200);
+        const target = listRes.body?.programs?.find((p) => p.id === 'proker-uji-konkuren');
+        assert.ok(target);
+        assert.equal(target.nama, nextNama);
+        assert.equal(target.deskripsi, nextDeskripsi);
+      }
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

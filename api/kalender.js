@@ -1,5 +1,5 @@
 import { enrichCalendarEvents, getTodayWita, WITA_TIMEZONE } from '../lib/calendar-logic.mjs';
-import { loadStaticData } from '../lib/storage.mjs';
+import { loadEffectiveCalendarEvents, SHEETS_STATUS_V4 } from '../lib/storage.mjs';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -23,7 +23,10 @@ export default async function handler(req, res) {
       monthFilter = m;
     }
 
-    const raw = await loadStaticData('kalender-2027.json');
+    const raw = await loadEffectiveCalendarEvents({
+      includePrivate: false,
+      includeCancelled: false
+    });
     const todayWita = getTodayWita();
     let events = enrichCalendarEvents(raw, todayWita);
 
@@ -36,9 +39,12 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       ok: true,
+      storage_mode: raw.storage_mode,
+      data_source: raw.data_source,
       timezone: WITA_TIMEZONE,
       today_wita: todayWita,
       sheet_sync_status: 'public_ok',
+      sheets_status_entry: SHEETS_STATUS_V4.kalender_2027,
       total: events.length,
       aturan_bentrok: raw.aturan_bentrok,
       kategori_warna: raw.kategori_warna,
