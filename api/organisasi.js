@@ -1,8 +1,9 @@
 import {
   getStorageMode,
+  isSupabasePublicMode,
   loadStaticData,
   SHEETS_STATUS_V4,
-  supabaseRequest
+  supabasePublicRequest
 } from '../lib/storage.mjs';
 
 export default async function handler(req, res) {
@@ -18,10 +19,10 @@ export default async function handler(req, res) {
     let bph = base.bph;
     let departemen = base.departemen;
 
-    if (mode === 'supabase') {
+    if (isSupabasePublicMode(mode)) {
       const [units, positions] = await Promise.all([
-        supabaseRequest('org_units?select=code,name,tier,mandate,sort_order&order=sort_order.asc'),
-        supabaseRequest(
+        supabasePublicRequest('org_units?select=code,name,tier,mandate,sort_order&order=sort_order.asc'),
+        supabasePublicRequest(
           'org_positions_public?select=id,unit_code,title,sub_division,responsibilities,public_holder_name,show_person_public,sort_order&order=sort_order.asc'
         ).catch(() => [])
       ]);

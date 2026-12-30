@@ -1569,7 +1569,7 @@ async function initAspirasi() {
   try {
     const res = await fetch('/api/aspirasi');
     const info = await res.json();
-    if (info.storage_mode === 'supabase') {
+    if (info.storage_mode === 'supabase' || info.storage_mode === 'supabase_public') {
       badge.className = 'status-pill status-ok';
       badge.textContent = 'Database Aktif';
     } else if (info.storage_mode === 'local_file') {

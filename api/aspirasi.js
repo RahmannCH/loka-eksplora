@@ -69,7 +69,7 @@ export default async function handler(req, res) {
       accepting_submissions: mode !== 'unconfigured_preview',
       allowed_units: Array.from(ALLOWED_ASPIRASI_UNITS),
       message:
-        mode === 'supabase'
+        mode === 'supabase' || mode === 'supabase_public'
           ? 'Kanal aspirasi aktif dan langsung terhubung ke database kabinet.'
           : mode === 'local_file'
             ? 'Kanal aspirasi aktif dalam mode penyimpanan lokal (pengembangan).'
@@ -146,8 +146,8 @@ export default async function handler(req, res) {
       ticket_code: result.record.ticket_code,
       created_at: result.record.created_at,
       message:
-        result.storage_mode === 'supabase'
-          ? `Aspirasi kamu sudah tercatat dengan kode ${result.record.ticket_code}.`
+        result.storage_mode === 'supabase' || result.storage_mode === 'supabase_public'
+          ? `Aspirasi kamu sudah tercatat di database kabinet dengan kode ${result.record.ticket_code}.`
           : `Aspirasi kamu sudah tercatat di penyimpanan lokal (mode pengembangan) dengan kode ${result.record.ticket_code}.`
     });
   } catch (err) {

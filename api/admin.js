@@ -185,11 +185,14 @@ export default async function handler(req, res) {
     try {
       const revokeRes = await revokeSessionToken(session.jti, session.exp);
       if (!revokeRes.persisted) {
+        const isPublicOnly = revokeRes.storage_mode === 'supabase_public';
         return res.status(503).json({
           ok: false,
           persisted: false,
-          error: 'unconfigured_preview',
-          message: 'Sesi di browser bisa dihapus, tapi pencabutan token di server belum aktif karena database pratinjau belum terhubung.'
+          error: isPublicOnly ? 'admin_requires_service_role' : 'unconfigured_preview',
+          message: isPublicOnly
+            ? 'Sesi di browser bisa dihapus, tapi pencabutan token di server memerlukan SUPABASE_SERVICE_ROLE_KEY.'
+            : 'Sesi di browser bisa dihapus, tapi pencabutan token di server belum aktif karena database pratinjau belum terhubung.'
         });
       }
       await appendAuditLog({

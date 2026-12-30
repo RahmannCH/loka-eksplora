@@ -623,7 +623,9 @@ test('Kontrak API v3: /api/health, /api/organisasi, /api/proker, /api/kalender, 
   expect(healthRes.headers()['x-frame-options']).toBe('DENY');
   const healthJson = await healthRes.json();
   expect(healthJson.ok).toBe(true);
-  expect(healthJson.version).toBe('v4');
+  expect(healthJson.version).toBe('v5');
+  expect(typeof healthJson.public_db_connected).toBe('boolean');
+  expect(typeof healthJson.admin_db_connected).toBe('boolean');
   expect(healthJson.timezone).toBe('Asia/Makassar');
   expect(healthJson.sheets_status && typeof healthJson.sheets_status).toBe('object');
   expect(healthJson.sheets_status.kalender_2027?.access_status).toBe('public_ok');

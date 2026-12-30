@@ -15,6 +15,7 @@ import prokerHandler from '../api/proker.js';
 import kalenderHandler from '../api/kalender.js';
 import dokumenHandler from '../api/dokumen.js';
 import kasHandler from '../api/kas.js';
+import aspirasiHandler from '../api/aspirasi.js';
 
 const {
   computeDurationDays,
@@ -151,6 +152,7 @@ function withEnv(overrides, fn) {
     'NODE_ENV',
     'ADMIN_SESSION_SECRET',
     'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
     'SUPABASE_SERVICE_ROLE_KEY',
     'ADMIN_DEV_PASSWORD',
     'ADMIN_ROLE_PASSWORDS',
@@ -180,6 +182,7 @@ async function withEnvAsync(overrides, fn) {
     'NODE_ENV',
     'ADMIN_SESSION_SECRET',
     'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
     'SUPABASE_SERVICE_ROLE_KEY',
     'ADMIN_DEV_PASSWORD',
     'ADMIN_ROLE_PASSWORDS',
@@ -861,7 +864,9 @@ test('SHEETS_STATUS_V4 metadata dan loadSyncSourcesStatus resilience (termasuk f
       const healthRes = await invokeApi(healthHandler, { method: 'GET', url: '/api/health' });
       assert.equal(healthRes.status, 200);
       assert.equal(healthRes.headers['cache-control'], 'no-store');
-      assert.equal(healthRes.body?.version, 'v4');
+      assert.equal(healthRes.body?.version, 'v5');
+      assert.equal(healthRes.body?.public_db_connected, false);
+      assert.equal(healthRes.body?.admin_db_connected, false);
       assert.deepEqual(healthRes.body?.sheets_status, SHEETS_STATUS_V4);
 
       const healthPost = await invokeApi(healthHandler, { method: 'POST', url: '/api/health' });
@@ -1859,5 +1864,152 @@ test('Regresi Gate 2: PATCH /api/admin?resource=proker konkuren bebas lost-updat
     );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Mode v5 supabase_public: baca publik + kirim aspirasi (return=minimal) + cek tiket RPC + blokir mutasi admin 503', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let savedTicket = null;
+  let savedTargetUnit = null;
+
+  globalThis.fetch = async (url, init = {}) => {
+    const urlStr = String(url);
+    calls.push({ url: urlStr, method: init.method || 'GET', headers: init.headers || {}, body: init.body });
+
+    if (urlStr.includes('/rest/v1/data_sync_sources')) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (urlStr.includes('/rest/v1/org_units')) {
+      return new Response(
+        JSON.stringify([
+          { code: 'DPO', name: 'Dewan Pertimbangan Organisasi', tier: 'dpo', mandate: 'Arahan strategis sesuai AD/ART.', sort_order: 0 },
+          { code: 'BPH', name: 'Badan Pengurus Harian', tier: 'bph', mandate: 'Pengurus inti kabinet.', sort_order: 1 },
+          { code: 'HR', name: 'Hubungan dan Relasi', tier: 'departemen', mandate: 'Relasi eksternal dan bisnis.', sort_order: 2 }
+        ]),
+        { status: 200 }
+      );
+    }
+    if (urlStr.includes('/rest/v1/org_positions_public')) {
+      return new Response(
+        JSON.stringify([
+          { id: 'p1', unit_code: 'BPH', title: 'Ketua HIMAKOM', sub_division: 'KETUA', responsibilities: 'Memimpin kabinet.', public_holder_name: null, show_person_public: false, sort_order: 1 },
+          { id: 'p2', unit_code: 'HR', title: 'Staf Relasi Eksternal', sub_division: 'Staf Relasi Eksternal', responsibilities: 'ORMAWA Visit.', public_holder_name: null, show_person_public: false, sort_order: 10 }
+        ]),
+        { status: 200 }
+      );
+    }
+    if (urlStr.includes('/rest/v1/aspirations') && init.method === 'POST') {
+      const parsed = JSON.parse(String(init.body || '{}'));
+      savedTicket = parsed.ticket_code;
+      savedTargetUnit = parsed.target_unit;
+      return new Response('', { status: 201 });
+    }
+    if (urlStr.includes('/rest/v1/rpc/get_aspiration_status') && init.method === 'POST') {
+      const parsed = JSON.parse(String(init.body || '{}'));
+      if (parsed.p_ticket_code === savedTicket) {
+        return new Response(
+          JSON.stringify([
+            {
+              ticket_code: savedTicket,
+              target_unit: savedTargetUnit,
+              status: 'masuk',
+              updated_at: '2026-12-31T00:00:00.000Z'
+            }
+          ]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    return new Response(JSON.stringify([]), { status: 200 });
+  };
+
+  try {
+    await withEnvAsync(
+      {
+        VERCEL: '1',
+        SUPABASE_URL: 'https://mock-public-v5.supabase.co',
+        SUPABASE_ANON_KEY: 'mock-public-anon-key-2027',
+        SUPABASE_SERVICE_ROLE_KEY: undefined,
+        ADMIN_SESSION_SECRET: 'unit-test-secret-2027-abcdef'
+      },
+      async () => {
+        assert.equal(storageLib.getStorageMode(), 'supabase_public');
+
+        // 1. /api/health melaporkan public_db_connected=true dan admin_db_connected=false
+        const healthRes = await invokeApi(healthHandler, { method: 'GET', url: '/api/health' });
+        assert.equal(healthRes.status, 200);
+        assert.equal(healthRes.body?.version, 'v5');
+        assert.equal(healthRes.body?.storage_mode, 'supabase_public');
+        assert.equal(healthRes.body?.public_db_connected, true);
+        assert.equal(healthRes.body?.admin_db_connected, false);
+
+        // 2. /api/organisasi membaca live dari Supabase pakai SUPABASE_ANON_KEY
+        const orgRes = await invokeApi(organisasiHandler, { method: 'GET', url: '/api/organisasi' });
+        assert.equal(orgRes.status, 200);
+        assert.equal(orgRes.body?.data_source, 'supabase');
+        assert.equal(orgRes.body?.storage_mode, 'supabase_public');
+
+        // 3. POST /api/aspirasi memakai Prefer: return=minimal dan menyimpan tiket
+        const postAsp = await invokeApi(aspirasiHandler, {
+          method: 'POST',
+          url: '/api/aspirasi',
+          body: {
+            tujuan: 'PADI',
+            pesan: 'Usul kelas pelatihan keamanan siber untuk mahasiswa baru Ilmu Komputer 2027.',
+            anonim: true
+          }
+        });
+        assert.equal(postAsp.status, 201);
+        assert.equal(postAsp.body?.persisted, true);
+        assert.equal(postAsp.body?.storage_mode, 'supabase_public');
+        assert.ok(savedTicket && postAsp.body?.ticket_code === savedTicket);
+
+        const insertCall = calls.find((c) => c.url.includes('/rest/v1/aspirations') && c.method === 'POST');
+        assert.ok(insertCall);
+        assert.equal(insertCall.headers.Prefer, 'return=minimal');
+        assert.equal(insertCall.headers.apikey, 'mock-public-anon-key-2027');
+
+        // 4. GET /api/aspirasi?ticket= memanggil RPC get_aspiration_status tanpa PII
+        const ticketRes = await invokeApi(aspirasiHandler, {
+          method: 'GET',
+          url: `/api/aspirasi?ticket=${encodeURIComponent(savedTicket)}`
+        });
+        assert.equal(ticketRes.status, 200);
+        assert.equal(ticketRes.body?.ticket_code, savedTicket);
+        assert.equal(ticketRes.body?.target_unit, 'PADI');
+        assert.equal(ticketRes.body?.status, 'masuk');
+        assert.equal(ticketRes.body?.sender_name, undefined);
+        assert.equal(ticketRes.body?.message, undefined);
+
+        // 5. Mutasi admin tetap fail-closed 503 admin_requires_service_role
+        const bphToken = signSessionToken({ role: 'superadmin_bph', name: 'Ketua Uji' });
+        const adminCalCreate = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?resource=kalender',
+          token: bphToken,
+          body: {
+            nama_kegiatan: 'Agenda Uji v5',
+            nama_tampil: 'Uji v5',
+            tanggal_mulai: '2027-05-10',
+            tanggal_selesai: '2027-05-10',
+            kategori: 'Program Kerja'
+          }
+        });
+        assert.equal(adminCalCreate.status, 503);
+        assert.equal(adminCalCreate.body?.error, 'admin_requires_service_role');
+
+        const adminLogout = await invokeApi(adminHandler, {
+          method: 'POST',
+          url: '/api/admin?action=logout',
+          token: bphToken
+        });
+        assert.equal(adminLogout.status, 503);
+        assert.equal(adminLogout.body?.error, 'admin_requires_service_role');
+      }
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

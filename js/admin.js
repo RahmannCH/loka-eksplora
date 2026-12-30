@@ -408,7 +408,13 @@ function renderOverview(payload) {
   activeUser = payload.user;
   const unitSuffix = payload.user.unit_code ? ` · ${payload.user.unit_code}` : '';
   userBadge.textContent = `${payload.user.name} (${payload.user.role_label}${unitSuffix})`;
-  storageBadge.textContent = `Mode: ${payload.storage_mode}`;
+  const modeLabels = {
+    supabase: 'Supabase Penuh',
+    supabase_public: 'Supabase Publik (Admin perlu Service Role Key)',
+    local_file: 'Lokal',
+    unconfigured_preview: 'Pratinjau Tanpa DB'
+  };
+  storageBadge.textContent = `Mode: ${modeLabels[payload.storage_mode] || payload.storage_mode}`;
 
   const perms = payload.user.permissions || [];
   const canSync = perms.includes('sync:preview');
